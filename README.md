@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/kinisiyabot-title.svg" alt="KINISIYABOT-MD BETA" width="100%">
+  <img src="media/kinisiyabot-title-v2.svg" alt="KINISIYABOT-MD BETA" width="100%">
 </p>
 
 <p align="center">
