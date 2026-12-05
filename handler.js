@@ -1,6 +1,7 @@
 import { smsg } from "./lib/simple.js"
 import { matchesAny, learnIdentity, sameIdentity } from "./lib/identity.js"
 import { isDecryptError, noteDecryptFailure, extractNumber } from "./lib/decrypt-guard.js"
+import { commandPolicy, privateCommandNotice } from "./lib/command-policy.js"
 import { format } from "util"
 import { fileURLToPath } from "url"
 import path, { join } from "path"
@@ -172,10 +173,12 @@ export async function handler(chatUpdate) {
       if (settings) {
         if (!("self" in settings)) settings.self = false
         if (!("jadibotmd" in settings)) settings.jadibotmd = true
+        if (!("ai" in settings)) settings.ai = false
       } else {
         global.db.data.settings[this.user.jid] = {
           self: false,
-          jadibotmd: true
+          jadibotmd: true,
+          ai: false
         }
       }
     } catch (e) {
@@ -204,6 +207,8 @@ export async function handler(chatUpdate) {
     const isOwner = isROwner
 
     const isPrems = isROwner || matchesAny(m.sender, global.prems || []) || user.premium
+
+    const policy = commandPolicy({ isGroup: !!m.isGroup, isOwner, isROwner })
 
     const opts = global.opts || {}
     if (opts["queque"] && m.text && !isPrems) {
@@ -369,6 +374,20 @@ export async function handler(chatUpdate) {
       }
 
       if (!isAccept) continue
+
+      // الخاص للمطور فقط: لا ننفذ أوامر من غير المطور. إذا كان الذكاء
+      // الاصطناعي مفعلاً في المحادثة، يكون قد رد عبر before بالفعل.
+      if (!policy.allow) {
+        const aiOn = chat?.miku === false ? false : (chat?.miku === true || settings?.ai === true)
+        if (!aiOn && !m._privateCommandNotified) {
+          m._privateCommandNotified = true
+          try {
+            await this.sendMessage(m.chat, { text: privateCommandNotice() }, { quoted: m })
+          } catch {}
+        }
+        continue
+      }
+
       m.plugin = name
       user.commands = (user.commands || 0) + 1
 

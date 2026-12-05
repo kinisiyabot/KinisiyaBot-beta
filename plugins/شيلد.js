@@ -1,4 +1,6 @@
 import system, { processAiRequest, isProtectedUser } from '../system.js'
+import { humanDelay } from '../lib/core/persona.js'
+import { quickReply, sendButtons } from '../lib/buttons.js'
 
 let handler = async (m, { conn, args, usedPrefix, command, isROwner }) => {
   // 1. التحقق من صلاحية المطور
@@ -31,27 +33,15 @@ let handler = async (m, { conn, args, usedPrefix, command, isROwner }) => {
   caption += `📌 *الحالة الحالية في المجموعة:* ${status}\n\n`
   caption += `💡 *اختر الإجراء المناسب للتحكم بالشيلد:*،،`
 
-  let buttons = [
-    {
-      buttonId: `${usedPrefix}${command} تشغيل`,
-      buttonText: { displayText: '🛡️ تفعيل الشيلد' },
-      type: 1
-    },
-    {
-      buttonId: `${usedPrefix}${command} ايقاف`,
-      buttonText: { displayText: '⚙️ تعطيل الشيلد' },
-      type: 1
-    }
-  ]
-
-  let buttonMessage = {
+  return sendButtons(conn, m.chat, {
     text: caption,
     footer: 'KINISIYA BOT • OWNER ONLY',
-    buttons: buttons,
-    headerType: 1
-  }
-
-  return conn.sendMessage(m.chat, buttonMessage, { quoted: m })
+    buttons: [
+      quickReply('🛡️ تفعيل الشيلد', `${usedPrefix}${command} تشغيل`),
+      quickReply('⚙️ تعطيل الشيلد', `${usedPrefix}${command} ايقاف`),
+    ],
+    quoted: m,
+  })
 }
 
 // ⭐ التفاعل والمراقبة التلقائية قبل معالجة الأوامر العادية
@@ -95,6 +85,7 @@ handler.before = async function (m, { conn, isAdmin, isBotAdmin }) {
       })
 
       if (reply) {
+        await new Promise((resolve) => setTimeout(resolve, humanDelay(reply)))
         await m.reply(reply)
       }
 

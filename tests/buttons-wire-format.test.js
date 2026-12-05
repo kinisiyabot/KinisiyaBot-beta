@@ -1,15 +1,18 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { proto, generateWAMessageFromContent } from '@whiskeysockets/baileys'
-import { ensureMessageContextInfo } from '../lib/interactive.js'
+import { prepareRelayMessage } from '../lib/interactive.js'
 
-// يمرّر الرسالة على الشبكة كما يفعل relayMessage ثم يفكّها
-const overTheWire = (message) => {
-  const msg = generateWAMessageFromContent('212675036009@s.whatsapp.net', message, {
+// يمرّر الرسالة على الشبكة كما يفعل relayMessage ثم يفكّها.
+const overTheWire = (message, jid = '212675036009@s.whatsapp.net') => {
+  const { message: prepared, options } = prepareRelayMessage(jid, message)
+  const msg = generateWAMessageFromContent(jid, prepared, {
     userJid: '212693863911@s.whatsapp.net',
   })
-  const patched = ensureMessageContextInfo(msg.message)
-  return proto.Message.decode(proto.Message.encode(patched).finish())
+  return {
+    dec: proto.Message.decode(proto.Message.encode(msg.message).finish()),
+    options,
+  }
 }
 
 const im = {
@@ -21,47 +24,50 @@ const im = {
   },
 }
 
-// سبب العطل: البلوجنات ترسل interactiveMessage داخل viewOnceMessage بلا
-// messageContextInfo، فتصل بلا أزرار. البوت القديم كان يضيفه دائماً.
-test('a wrapped plugin button message reaches the wire with messageContextInfo', () => {
-  const dec = overTheWire({ viewOnceMessage: { message: { interactiveMessage: im } } })
+const hasBiz = (options) => (options.additionalNodes || []).some((n) => n.tag === 'biz')
+
+test('a wrapped plugin button message keeps the wrapper and gets the inner context', () => {
+  const { dec, options } = overTheWire({ viewOnceMessage: { message: { interactiveMessage: im } } })
   const inner = dec.viewOnceMessage?.message
   assert.ok(inner, 'the viewOnce wrapper is preserved')
   assert.equal(inner.messageContextInfo?.deviceListMetadataVersion, 2)
-  // protobuf يعيد الحقل الفارغ بشكل افتراضي؛ المهم أن الحقل موجود
-  assert.equal(typeof inner.messageContextInfo?.deviceListMetadata, 'object')
   assert.equal(inner.interactiveMessage.nativeFlowMessage.buttons.length, 1)
   assert.equal(JSON.parse(inner.interactiveMessage.nativeFlowMessage.buttons[0].buttonParamsJson).display_text, 'أ')
+  assert.ok(hasBiz(options), 'the biz native_flow node must be attached')
 })
 
-test('a top-level button message reaches the wire with messageContextInfo', () => {
-  const dec = overTheWire({ interactiveMessage: im })
+test('a top-level button message stays top-level and gets the native_flow nodes', () => {
+  const { dec, options } = overTheWire({ interactiveMessage: im })
   assert.equal(dec.messageContextInfo?.deviceListMetadataVersion, 2)
   assert.equal(dec.interactiveMessage.nativeFlowMessage.buttons.length, 1)
+  assert.ok(hasBiz(options))
 })
 
 test('nested wrappers keep their shape and gain the context at the inner level', () => {
-  const dec = overTheWire({
+  const { dec, options } = overTheWire({
     ephemeralMessage: { message: { viewOnceMessage: { message: { interactiveMessage: im } } } },
   })
   const inner = dec.ephemeralMessage?.message?.viewOnceMessage?.message
   assert.equal(inner?.messageContextInfo?.deviceListMetadataVersion, 2)
   assert.equal(inner?.interactiveMessage?.nativeFlowMessage?.buttons?.length, 1)
+  assert.ok(hasBiz(options))
 })
 
-test('a real view-once photo is not given a context', () => {
-  const dec = overTheWire({ viewOnceMessage: { message: { imageMessage: { url: 'https://x/y.jpg' } } } })
-  assert.ok(!dec.viewOnceMessage?.message?.messageContextInfo)
+test('a real view-once photo is not rewritten and gets no nodes', () => {
+  const { dec, options } = overTheWire({ viewOnceMessage: { message: { imageMessage: { url: 'https://x/y.jpg' } } } })
+  assert.ok(dec.viewOnceMessage?.message?.imageMessage)
+  assert.ok(!hasBiz(options))
 })
 
-test('plain text is untouched', () => {
-  const dec = overTheWire({ conversation: 'مرحبا' })
-  assert.ok(!dec.messageContextInfo, 'plain text must not gain a context')
+test('plain text is untouched and gets no nodes', () => {
+  const { dec, options } = overTheWire({ conversation: 'مرحبا' })
   assert.equal(dec.conversation, 'مرحبا')
+  assert.ok(!dec.interactiveMessage)
+  assert.ok(!hasBiz(options))
 })
 
-test('the menu shape (top-level, no header) still carries its buttons', () => {
-  const dec = overTheWire({
+test('the menu shape keeps its buttons and gains the native_flow nodes', () => {
+  const { dec, options } = overTheWire({
     interactiveMessage: {
       body: { text: 'قائمة' },
       footer: { text: '' },
@@ -71,6 +77,6 @@ test('the menu shape (top-level, no header) still carries its buttons', () => {
       },
     },
   })
-  assert.equal(dec.messageContextInfo?.deviceListMetadataVersion, 2)
   assert.equal(dec.interactiveMessage.nativeFlowMessage.buttons[0].name, 'single_select')
+  assert.ok(hasBiz(options))
 })

@@ -33,6 +33,10 @@ import { resolvePluginExports, unloadPlugin as unloadPluginFile } from './lib/pl
 import { loadPlugin, DEFAULT_PLUGIN_TIMEOUT } from './lib/plugin-load.js';
 import { selfHeal, installConsoleMonitor, announceRestart, flushSelfHeal } from './lib/self-heal.js';
 import { isDecryptError, noteDecryptFailure, getDecryptGuard } from './lib/decrypt-guard.js';
+import { assertCoreIntegrity } from './lib/core/guard.js';
+import { startupGreeting, validatePersona } from './lib/core/persona.js';
+import { acquireSessionLock, disconnectPolicy, requestPairingCodeSafe } from './lib/session-guard.js';
+import { announceStartup } from './lib/startup.js';
 import { Low, JSONFile } from 'lowdb';
 import store from './lib/store.js';
 const { proto } = await import('@whiskeysockets/baileys');
@@ -68,6 +72,20 @@ global.format = function(err) {
     }
     return String(err);
 };
+
+// الحماية: أي تعديل على ملفات lib/core يوقف البوت قبل أي اتصال أو تحميل.
+try {
+    assertCoreIntegrity();
+    validatePersona();
+} catch (error) {
+    console.error(chalk.redBright(error?.message || error));
+    throw error;
+}
+
+// قفل الجلسة: يمنع نسختين من البوت من استخدام نفس الجهاز المرتبط، لأن
+// الاتصال المزدوج يسبب 440/401 وقد يجعل واتساب يزيل الجهاز.
+const releaseSessionLock = acquireSessionLock(global.sessions);
+global.releaseSessionLock = releaseSessionLock;
 
 // Mostrar banner de inicio
 let { say } = cfonts;
@@ -131,13 +149,21 @@ global.loadDatabase = async function loadDatabase() {
 await global.loadDatabase();
 
 // Sistema de autenticacion
+const forcePair = process.argv.includes('relink') || process.env.RELINK === '1';
+const credsPath = `./${global.sessions}/creds.json`;
+if (forcePair && fs.existsSync(credsPath)) {
+    const backup = `${credsPath}.bak-${Date.now()}`;
+    fs.renameSync(credsPath, backup);
+    console.log(chalk.yellow(`[relink] existing credentials backed up to ${backup}`));
+}
 const { state, saveState, saveCreds } = await useMultiFileAuthState(global.sessions);
 const msgRetryCounterMap = new Map();
 const msgRetryCounterCache = new NodeCache({ stdTTL: 0, checkperiod: 0 });
 const userDevicesCache = new NodeCache({ stdTTL: 0, checkperiod: 0 });
 const { version } = await fetchLatestBaileysVersion();
 
-let phoneNumber = global.botNumber;
+const cliNumber = process.argv.slice(2).find((arg) => /^\+?\d{8,15}$/.test(arg));
+let phoneNumber = global.botNumber || cliNumber;
 const methodCodeQR = process.argv.includes("qr");
 const methodCode = !!phoneNumber || process.argv.includes("code");
 const MethodMobile = process.argv.includes("mobile");
@@ -147,11 +173,16 @@ const textOption = chalk.cyan;
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 const question = (texto) => new Promise((resolver) => rl.question(texto, resolver));
 
+const readRegistered = () => {
+    try { return JSON.parse(readFileSync(credsPath, 'utf8')).registered === true; } catch { return false; }
+};
+const hasRegisteredCreds = fs.existsSync(credsPath) && readRegistered();
+
 let opcion;
 if (methodCodeQR) {
     opcion = '1';
 }
-if (!methodCodeQR && !methodCode && !fs.existsSync(`./${global.sessions}/creds.json`)) {
+if (!methodCodeQR && !methodCode && !hasRegisteredCreds) {
     do {
         opcion = await question(colors("Choose an option:\n") +
             qrOption("1. Using QR Code\n") +
@@ -160,7 +191,7 @@ if (!methodCodeQR && !methodCode && !fs.existsSync(`./${global.sessions}/creds.j
         if (!/^[1-2]$/.test(opcion)) {
             console.log(chalk.bold.redBright(`Only numbers 1 or 2 are allowed. Letters or special characters are not valid.`));
         }
-    } while (opcion !== '1' && opcion !== '2' || fs.existsSync(`./${global.sessions}/creds.json`));
+    } while ((opcion !== '1' && opcion !== '2') || hasRegisteredCreds);
 }
 
 console.info = () => {};
@@ -200,7 +231,7 @@ conn.ev.on('connection.update', conn.connectionUpdate);
 conn.ev.on("creds.update", saveCreds);
 
 // Manejador del codigo de emparejamiento (pairing code)
-if (!fs.existsSync(`./${global.sessions}/creds.json`)) {
+if (!hasRegisteredCreds) {
     if (opcion === '2' || methodCode) {
         opcion = '2';
         if (!conn.authState.creds.registered) {
@@ -217,11 +248,15 @@ if (!fs.existsSync(`./${global.sessions}/creds.json`)) {
                 } while (!await isValidPhoneNumber(phoneNumber));
                 rl.close();
                 addNumber = phoneNumber.replace(/\D/g, '');
-                setTimeout(async () => {
-                    let codeBot = await conn.requestPairingCode(addNumber);
-                    codeBot = codeBot.match(/.{1,4}/g)?.join("-") || codeBot;
-                    console.log(chalk.bold.white(chalk.bgMagenta(`CODE:`)), chalk.bold.white(chalk.white(codeBot)));
-                }, 3000);
+            }
+            try {
+                // Official Baileys sends the registration IQ before the Noise
+                // handshake finishes, which WhatsApp answers with 401/405.
+                let codeBot = await requestPairingCodeSafe(conn, addNumber);
+                codeBot = codeBot.match(/.{1,4}/g)?.join("-") || codeBot;
+                console.log(chalk.bold.white(chalk.bgMagenta(`CODE:`)), chalk.bold.white(chalk.white(codeBot)));
+            } catch (error) {
+                console.error(chalk.red(`Pairing code request failed: ${error?.message || error}`));
             }
         }
     }
@@ -242,15 +277,16 @@ if (!opts['test']) {
 }
 
 // Manejador de actualizaciones de conexion
+let reconnectAttempts = 0;
+let reconnectTimer = null;
+let loggedOut = false;
+
 async function connectionUpdate(update) {
     const { connection, lastDisconnect, isNewLogin } = update;
+    const active = global.conn;
     global.stopped = connection;
-    if (isNewLogin) conn.isInit = true;
+    if (isNewLogin && active) active.isInit = true;
     const code = lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.output?.payload?.statusCode;
-    if (code && code !== DisconnectReason.loggedOut && conn?.ws.socket == null) {
-        await global.reloadHandler(true).catch(console.error);
-        global.timestamp.connect = new Date();
-    }
     if (global.db.data == null) loadDatabase();
     if (update.qr && (opcion === '1' || methodCodeQR)) {
         console.log(chalk.green.bold(`[ 🌊 ]  Please scan this QR code`));
@@ -261,21 +297,49 @@ async function connectionUpdate(update) {
         }
     }
     if (connection === "open") {
-        const userJid = jidNormalizedUser(conn.user.id);
-        const userName = conn.user.name || conn.user.verifiedName || "UNKNOWN";
-        await joinChannels(conn);
+        reconnectAttempts = 0;
+        loggedOut = false;
+        const userName = active?.user?.name || active?.user?.verifiedName || "UNKNOWN";
+        await joinChannels(active);
         console.log(chalk.green.bold(`[ 🐍 ]: ${userName} is Connected`));
+        const greeting = startupGreeting({ name: userName });
+        console.log(chalk.cyanBright(greeting));
+        announceStartup(active, greeting).catch(() => {});
         announceRestart().catch(() => {});
         // أرسل تقارير التصحيح الذاتي التي وصلت قبل تسجيل الدخول.
         flushSelfHeal().catch(() => {});
+        global.timestamp.connect = new Date();
     }
-    let reason = new Boom(lastDisconnect?.error)?.output?.statusCode;
     if (connection === "close") {
-        if ([401, 440, 428, 405].includes(reason)) {
-            console.log(chalk.red(`→ (${code}) › Close the Main Session`));
+        const reason = code || new Boom(lastDisconnect?.error)?.output?.statusCode || 0;
+        if (loggedOut) {
+            console.log(chalk.red(`→ (${reason}) › session is logged out; auto-reconnect is off.`));
+            return;
         }
-        console.log(chalk.yellow("→ Reconnecting the Main Bot"));
-        await global.reloadHandler(true).catch(console.error);
+        const decision = disconnectPolicy(reason, reconnectAttempts);
+        if (decision.action === 'stop') {
+            loggedOut = true;
+            console.log(chalk.red(`→ (${reason}) › ${decision.reason}. Auto-reconnect stopped.`));
+            console.log(chalk.yellow('→ Pair the device again, then restart the bot.'));
+            return;
+        }
+        if (decision.action === 'refresh-version') {
+            try {
+                const latest = await fetchLatestBaileysVersion();
+                connectionOptions.version = latest.version;
+                console.log(chalk.yellow(`→ protocol version updated to ${latest.version.join('.')}`));
+            } catch (error) {
+                console.error('version refresh failed:', error?.message || error);
+            }
+        }
+        reconnectAttempts += 1;
+        console.log(chalk.yellow(`→ (${reason}) › ${decision.reason}; reconnecting in ${decision.delay}ms (attempt ${reconnectAttempts})`));
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(async () => {
+            reconnectTimer = null;
+            try { await saveCreds(); } catch {}
+            await global.reloadHandler(true).catch(console.error);
+        }, decision.delay);
     }
 }
 
@@ -295,6 +359,10 @@ let isInit = true;
 let handler = await import('./handler.js');
 
 global.reloadHandler = async function(restatConn) {
+    if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+    }
     try {
         const Handler = await import(`./handler.js?update=${Date.now()}`).catch(console.error);
         if (Object.keys(Handler || {}).length) handler = Handler;
@@ -302,36 +370,31 @@ global.reloadHandler = async function(restatConn) {
         console.error(e);
     }
     if (restatConn) {
-        const oldChats = global.conn.chats;
+        const oldChats = global.conn?.chats || {};
         try {
-            global.conn.ws.close();
+            global.conn?.ws?.close();
         } catch {}
-        conn.ev.removeAllListeners();
+        try {
+            global.conn?.ev?.removeAllListeners();
+        } catch {}
         global.conn = makeWASocket(connectionOptions, { chats: oldChats });
+        getDecryptGuard().setStore(() => global.conn?.authState?.keys || null);
         isInit = true;
     }
-    if (!isInit) {
-        conn.ev.off('messages.upsert', conn.handler);
-        conn.ev.off('connection.update', conn.connectionUpdate);
-        conn.ev.off('connection.update', connectionUpdate);
-        conn.ev.off('creds.update', conn.credsUpdate);
-    }
-    conn.handler = handler.handler.bind(global.conn);
-    conn.connectionUpdate = connectionUpdate.bind(global.conn);
-    conn.credsUpdate = saveCreds.bind(global.conn, true);
-    
-    const currentDateTime = new Date();
-    const messageDateTime = new Date(conn.ev);
-    if (currentDateTime >= messageDateTime) {
-        const chats = Object.entries(conn.chats).filter(([jid, chat]) => !jid.endsWith('@g.us') && chat.isChats).map((v) => v[0]);
-    } else {
-        const chats = Object.entries(conn.chats).filter(([jid, chat]) => !jid.endsWith('@g.us') && chat.isChats).map((v) => v[0]);
-    }
-    
-    // ¿Por qué por el amor de Dios ningún desarrollador pensó en esto que hice?
-    conn.ev.on('messages.upsert', conn.handler);
-    conn.ev.on('connection.update', conn.connectionUpdate);
-    conn.ev.on('creds.update', conn.credsUpdate);
+    const active = global.conn;
+    // Replace only the listeners this function owns; plugin listeners on the
+    // same events must survive a reconnect.
+    active.ev.off('connection.update', connectionUpdate);
+    if (typeof active.connectionUpdate === 'function') active.ev.off('connection.update', active.connectionUpdate);
+    if (typeof active.handler === 'function') active.ev.off('messages.upsert', active.handler);
+    active.ev.off('creds.update', saveCreds);
+    if (typeof active.credsUpdate === 'function') active.ev.off('creds.update', active.credsUpdate);
+    active.handler = handler.handler.bind(active);
+    active.connectionUpdate = connectionUpdate.bind(active);
+    active.credsUpdate = saveCreds.bind(active, true);
+    active.ev.on('messages.upsert', active.handler);
+    active.ev.on('connection.update', active.connectionUpdate);
+    active.ev.on('creds.update', active.credsUpdate);
     isInit = false;
     return true;
 };

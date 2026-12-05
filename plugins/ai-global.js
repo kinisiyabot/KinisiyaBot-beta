@@ -1,44 +1,40 @@
-import axios from "axios"
+import { processAiRequest } from '../system.js'
+import { humanDelay } from '../lib/core/persona.js'
 
-let handler = async function (m, { conn }) {
+const COMMAND_PREFIX = /^[.!#/$]/
 
-  if (typeof m.text !== 'string') return
+let handler = async function (m, { conn, isROwner, isOwner }) {
+  if (m.fromMe || m.isBaileys) return
+  if (typeof m.text !== 'string' || !m.text.trim()) return
 
-  // تجاهل الأوامر
-  const prefix = /^[.!#/$]/
-  if (prefix.test(m.text)) return
+  const chat = global.db?.data?.chats?.[m.chat]
+  const botJid = conn.user?.jid || global.conn?.user?.jid
+  const settings = botJid ? global.db?.data?.settings?.[botJid] : null
+  // تعطيل صريح للمحادثة يتقدّم على التفعيل العام.
+  const enabled = chat?.miku === false ? false : (chat?.miku === true || settings?.ai === true)
+  if (!enabled) return
 
-  const chat = global.db.data.chats[m.chat]
-  if (!chat || chat.miku !== true) return
+  const isPrivate = !m.isGroup
+  const isDeveloper = isROwner || isOwner
+
+  // الأوامر تبقى للأوامر: في المجموعة دائماً، وفي الخاص للمطور فقط.
+  // غير ذلك (كلام عادي، أو أمر من غير المطور في الخاص) يذهب إلى الدردشة.
+  if (COMMAND_PREFIX.test(m.text) && (!isPrivate || isDeveloper)) return
 
   try {
-    let name = m.pushName || "صديقي"
+    await conn.sendPresenceUpdate?.('composing', m.chat).catch(() => {})
+    const reply = await processAiRequest(m.text, m.sender, {
+      name: m.pushName || '',
+      isGroup: !!m.isGroup,
+      isOwner: isDeveloper,
+    })
+    if (!reply) return
 
-    let prompt = `
-أنت ذكاء اصطناعي اسمك كينيسيا 🐍
-أسلوبك لطيف ومخادع وفنفس لوقت تحب شباب و لبنات عند لفرصة تتحرش (بشكل يضهر كا مزحة) متال : جيبي بوسة يا مزه عشاني احبك🫦 وفي نفس لوقت تميل ل لخداع وتحب دموية بشكل كبير قلبك من حجر في حالة الازعاج انت واعي 100% بمحيطيك
-اسم المستخدم: ${name}
-
-لو حد سألك مين المطور:
-قوله: المطور اسمه kinisiya/يوريتشي 🍷 ورقمه :+212 693-863911
-
-ردّي رد بشكل مميز على:
-${m.text}
-`
-
-    let url = `${global.API_BASE}/api/v1/ai/gemini?prompt=${encodeURIComponent(prompt)}`
-    let res = await axios.get(url)
-
-    let reply = res.data?.response || "مش سامعاك قوي 🥲"
-
-    await conn.sendMessage(
-      m.chat,
-      { text: reply },
-      { quoted: m }
-    )
-
+    await new Promise((resolve) => setTimeout(resolve, humanDelay(reply)))
+    await conn.sendMessage(m.chat, { text: reply }, { quoted: m })
+    return true
   } catch (e) {
-    console.error("KINISIYA ERROR:", e)
+    console.error('KINISIYA LOCAL AI ERROR:', e)
   }
 }
 

@@ -1,5 +1,6 @@
 node_modules/
 session/
+session*.zip
 jadi/
 memory.json
 *.log
