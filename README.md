@@ -1,4 +1,6 @@
-# KINISIYABOT-MD BETA
+<p align="center">
+  <img src="media/kinisiyabot-title.svg" alt="KINISIYABOT-MD BETA" width="100%">
+</p>
 
 <p align="center">
   <img src="media/file_0000000011e07246abdfba2ca88a628d.png" alt="KINISIYABOT-MD BETA" width="100%">
