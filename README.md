@@ -1,3 +1,11 @@
+# KINISIYABOT-MD BETA
+
+<p align="center">
+  <img src="media/file_0000000011e07246abdfba2ca88a628d.png" alt="KINISIYABOT-MD BETA" width="100%">
+</p>
+
+---
+
 # ⚜️ KINISIAY - YERTCHI 👑
 
 بوت واتساب بسيط صمم بقوة 5 مطورين معا بعض.. 
