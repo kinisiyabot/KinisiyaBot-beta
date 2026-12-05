@@ -3,6 +3,7 @@
 // Usage: .جلسة 9721234567890
 
 import axios from "axios";
+import { ctaCopy, sendButtons } from "../lib/buttons.js";
 
 /**
  * دالة إرسال الردود المحسّنة (تدعم النص العادي ورسائل الأزرار)
@@ -17,13 +18,13 @@ import axios from "axios";
 async function sendReply(conn, jid, text, m, buttonText = null, codeToCopy = null) {
   if (!conn) throw new Error("conn is required");
   try {
-    // 1. محاولة إرسال رسالة أزرار/قائمة (إذا توفرت الدعم وكان هناك كود للنسخ)
-    if (codeToCopy && typeof conn.sendButtonMessage === "function") {
-      const buttons = [
-        { buttonId: `copy_code_${Date.now()}`, buttonText: { displayText: buttonText || "✅ نسخ كود الجلسة" }, type: 1 }
-      ];
-      // يمكنك استخدام نص الكود كـ footer أو في الـ caption اعتمادًا على ما تدعمه المكتبة
-      await conn.sendButtonMessage(jid, text, codeToCopy, null, buttons, { quoted: m });
+    // 1. زر نسخ الكود عبر nativeFlow (النوع الذي يعرضه واتساب فعلاً)
+    if (codeToCopy) {
+      await sendButtons(conn, jid, {
+        text,
+        buttons: [ctaCopy(buttonText || "✅ نسخ كود الجلسة", codeToCopy)],
+        quoted: m,
+      });
       return;
     } 
     

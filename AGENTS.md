@@ -22,7 +22,8 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   owner/elite/admin checks match across both forms. All checks fail closed
   when an identifier has no digits.
 - `lib/n5bah/elite.js` — `eliteNumbers`, `isElite`, `generateNumbers`.
-- `system.js` — AI (Groq) session engine; `isProtectedUser` uses `matchesAny`.
+- `system.js` — AI session wrapper over the **offline** local engine
+  (`lib/ai/local-engine.js`); `isProtectedUser` uses `matchesAny`.
 
 ## Conventions / gotchas
 - **Never compare raw JID strings** for privilege. Use `matchesAny` / `sameIdentity`
@@ -58,31 +59,27 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   `prepareInteractiveMessage()`, applied by the `relayMessage` override, so
   every send path is covered. `npm run audit:buttons` fails on any button id
   with no registered command and lists plugins that rely on a sheet.
-- **The send shape must be `viewOnceMessage.message.interactiveMessage`, with
-  `messageContextInfo` at that inner level.** This is exactly what the old
-  working bot (built on `baileys-pro`) produced, and it is what WhatsApp
-  actually renders. `wrapInteractiveMessage()` in `lib/interactive.js` builds
-  it; the `sendMessage` override in `lib/simple.js` uses it for every
-  `interactiveButtons` send. An `interactiveMessage` placed at the top level of
-  the message reaches the recipient as a silent card with no buttons.
-- **Interactive messages need `messageContextInfo` — that is what makes buttons
-  appear.** WhatsApp only renders the `nativeFlowMessage` buttons of an
-  `interactiveMessage` when `messageContextInfo.deviceListMetadata` is present
-  with `deviceListMetadataVersion: 2`. Without it the message arrives as a card
-  with no buttons (or not at all). The plugins (40 files) never set it, so every
-  button silently did nothing. `lib/simple.js`'s `relayMessage` override calls
-  `ensureMessageContextInfo()` from `lib/interactive.js`, which adds the field at
-  the level that actually holds `interactiveMessage` (top level or innermost
-  wrapper) and leaves every other message type untouched. Locked in by
-  `tests/buttons-wire-format.test.js`, which round-trips real protobuf.
-
-  **The `viewOnceMessage` wrapper is fine — do not strip it.** It was the
-  original working shape (the old bot used it and its buttons worked); the real
-  missing piece was always `messageContextInfo`. An earlier "fix" removed the
-  wrapper instead, which did not help. A plugin may send either shape; the
-  `relayMessage` override normalizes the context for both. Read incoming taps
-  with `readInteractiveReply(m.message)` (handles plain and wrapped) instead of
-  hand-parsing `m.message.*`.
+- **Native-flow buttons must be sent as
+  `viewOnceMessage.message.interactiveMessage` with `messageContextInfo` at
+  that inner level.** This is the shape the old working bot (baileys-pro)
+  produced and what WhatsApp actually renders. An `interactiveMessage` at the
+  top level reaches the recipient as a silent card with no buttons.
+  `lib/interactive.js`'s `wrapInteractiveMessage()` builds it; `lib/simple.js`'s
+  `sendMessage` override uses it for every `interactiveButtons` send.
+  `prepareRelayMessage()` keeps any wrapper a plugin used, adds
+  `bottom_sheet`/`messageContextInfo`, and never strips `viewOnceMessage`.
+- **The `biz` node is what makes a native-flow button tappable.** Official
+  `@whiskeysockets/baileys` does not inject it (modified forks do). Without it
+  WhatsApp renders the card but ignores the tap. `nativeFlowNodes(jid)` returns
+  `[biz, {tag:'bot',attrs:{biz_bot:'1'}}]` for a DM and `[biz]` for a group;
+  `biz` contains `interactive(type=native_flow,v=1)` → `native_flow(v=9,
+  name=mixed)` plus `quality_control(source_type=third_party)` with a random
+  20-byte `decision_id` and a `<decision_source value="df"/>` child — the same
+  shape the official client/modified Baileys emit. A caller that already
+  supplied a `biz` node is left alone. `messageContextInfo` is what makes the
+  buttons render; the `biz` node is what makes the tap work. Send both. Read
+  incoming taps with `readInteractiveReply(m.message)` (handles plain and
+  wrapped).
 - External HTTP APIs: the base URL is centralized in `lib/config.js`
   (`global.API_BASE`) and can be overridden with the `API_BASE` env var. Do not
   hardcode host URLs in plugins — reference `global.API_BASE`.
@@ -216,3 +213,57 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   no command (currently `news`, `owner`, `quran`, `sticker`, `database` are
   defined but hidden), so a dead button only appears if a category id is added
   without a matching `.قسم_<id>` plugin — or if that plugin stops registering.
+
+- **Protected core (`lib/core/`)**: `identity.js` + `persona.js` hold the
+  KINISIYA persona (human voice, no numeric relationship scores). `hashes.json`
+  pins their SHA-256. `index.js` calls `assertCoreIntegrity()` before opening a
+  socket, so deleting or editing either file stops the bot with
+  `KINISIYA CORE INTEGRITY FAILURE`. After an intentional change run
+  `npm run core:hash`; `tests/core-integrity.test.js` covers pass/tamper/missing.
+
+- **One button normalizer (`lib/buttons.js`)**: plugins should import
+  `quickReply`, `ctaUrl`, `ctaCopy`, `sendButtons`. `normalizeLegacyButtons()`
+  converts legacy `buttons` / `templateButtons` / `listMessage` / `sections`
+  (including `rowId` → `id`) into nativeFlow `interactiveButtons` inside
+  `deliverMessage`, so old plugins still render. Do not pass `buttons` or
+  `listMessage` straight to Baileys. Tests: `tests/buttons-normalize.test.js`.
+
+- **Session safety (`lib/session-guard.js`)**: `acquireSessionLock()` stops two
+  processes from sharing one session folder (the 440/401 loop that can get a
+  device removed). `disconnectPolicy()` treats 401/403/419 as terminal (no
+  reconnect), 515/428 as immediate restart, 440 as a 5s backoff. Pairing goes
+  through `requestPairingCodeSafe()`, which waits for `ws.open` before the
+  registration IQ — official Baileys sends it too early and WhatsApp answers
+  401/405. Tests: `tests/session-guard.test.js`.
+
+- **Pairing / relinking**: `global.sessions` honours `SESSIONS` (e.g.
+  `SESSIONS=session-primary node index.js code 212693863911`). Add `relink` to
+  back up `creds.json` and request a fresh code even when the folder already
+  has (possibly dead) credentials. An existing `creds.json` with
+  `registered: false` also gets a code now.
+
+- **The chat AI is local and offline — no API, no system prompt**:
+  `lib/ai/local-engine.js` is a rule/persona engine (intent detection, Moroccan
+  Arabic response banks, short-term memory, name/mood/topic, safe math,
+  time/date). `system.js` (`processAiRequest`) wraps it, and
+  `plugins/ai-global.js` uses that wrapper. There is no `GROQ_API_KEY`,
+  `node-fetch`, `axios`, or `global.API_BASE` on this path; tests fail if one
+  reappears. It is not a general LLM: unknown factual questions get an honest
+  "وضح ليا أكثر" instead of a hallucinated answer. The optional `.gpt`-style
+  commands in `plugins/AI.js` are separate tools and may still use external
+  providers; the automatic chat AI does not.
+  Enable/disable with `plugins/ai-toggle.js` (owner only):
+  `.ai on|off` for the current chat, `.ai global on|off` for every chat
+  (including private), `.ai status`. Per-chat `chat.miku === false` overrides
+  the global flag. `settings.ai` is the global flag.
+
+- **Command policy: groups yes, private developer-only**:
+  `lib/command-policy.js` is applied in `handler.js` before a plugin command
+  runs. Groups keep normal per-plugin permissions; private commands run only
+  for `isOwner`/`isROwner`. A non-owner private command is not executed: if AI
+  is enabled the AI replies to it as chat, otherwise the bot sends
+  `privateCommandNotice()`. `ai-global.js` deliberately returns early for the
+  developer's private commands so the developer can still run commands there
+  (and for any command in a group).
+  Tests: `tests/command-policy.test.js`, `tests/local-ai.test.js`,
+  `tests/dispatch.test.js` (private non-owner blocked, group allowed).

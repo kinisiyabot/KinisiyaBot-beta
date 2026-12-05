@@ -1,3 +1,5 @@
+import { quickReply, sendButtons } from '../lib/buttons.js';
+
 let handler = async (m, { conn, usedPrefix, command, args, isOwner, isAdmin, isROwner }) => {
     let isEnable = /true|enable|(turn)?on|1/i.test(command);
     let chat = global.db.data.chats[m.chat];
@@ -78,16 +80,15 @@ let handler = async (m, { conn, usedPrefix, command, args, isOwner, isAdmin, isR
             return conn.reply(m.chat, `❌ *الخيار غير موجود!*\n\n⚙️ *الإعدادات المتاحة:*\n- الترحيب\n- antipv\n- التقييد\n- autolevelup\n- منع البوتات\n- رد تلقائي\n- قراءة تلقائية\n- رؤية مرة واحدة\n- التفاعل بالرموز\n- الرسائل الصوتية\n- antilink\n- المحتوى الحساس\n\nاستخدم:\n*${usedPrefix + command} <الخيار>*\nمثال: *${usedPrefix + command} الترحيب*`, m);
     }
 
-    await conn.sendMessage(m.chat, {
+    await sendButtons(conn, m.chat, {
         text: `✅ *تم ${isEnable ? 'تفعيل' : 'إلغاء'} ${type}*`,
         footer: '🔹 إعدادات البوت 🔹',
         buttons: [
-            { buttonId: isEnable ? `.off ${type}` : `.on ${type}`, buttonText: { displayText: isEnable ? '❌ إيقاف' : '✅ تشغيل' } },
-            { buttonId: ".menu", buttonText: { displayText: '📜 القائمة' } }
+            quickReply(isEnable ? '❌ إيقاف' : '✅ تشغيل', isEnable ? `.off ${type}` : `.on ${type}`),
+            quickReply('📜 القائمة', '.menu'),
         ],
-        viewOnce: true,
-        headerType: 1
-    }, { quoted: m });
+        quoted: m,
+    });
 }
 
 handler.help = ['enable <الخيار>', 'disable <الخيار>', 'on <الخيار>', 'off <الخيار>', '1', '0'];

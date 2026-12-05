@@ -2,6 +2,7 @@ import { readdirSync, unlinkSync, existsSync, writeFileSync, readFileSync } from
 import path from 'path';
 import { prepareWAMessageMedia } from '@whiskeysockets/baileys';
 import fs from 'fs';
+import { quickReply, sendButtons } from '../lib/buttons.js';
 
 const handler = async (m, { conn, usedPrefix, text }) => {
     if (global.conn.user.jid !== conn.user.jid) {
@@ -29,22 +30,17 @@ const handler = async (m, { conn, usedPrefix, text }) => {
 
         const message = `*✨ اختر نوع الصيانة التي تريدها:*`;
 
-        const buttons = [
-            { buttonId: `${usedPrefix}صلح جلسة`, buttonText: { displayText: '🗑️ تنظيف الجلسة' }, type: 1 },
-            { buttonId: `${usedPrefix}صلح داتا`, buttonText: { displayText: '🗄️ تنظيف قاعدة البيانات' }, type: 1 },
-            { buttonId: `${usedPrefix} تنظيف`, buttonText: { displayText: '⚠️  تنظيف الملفات غير ضرورية  ' }, type: 1 }
-        ];
-
-        const buttonMessage = {
-            [fs.existsSync(imagePath) ? 'image' : 'text']: fs.existsSync(imagePath) ? { url: imagePath } : message,
-            caption: fs.existsSync(imagePath) ? message : undefined,
+        await sendButtons(conn, m.chat, {
+            text: message,
             footer: '♡︎✿︎𝐊𝐈𝐍𝐈𝐒𝐈𝐘𝐀 𝐁𝐎𝐓ꨄ︎ఌ',
-            buttons: buttons,
-            headerType: 4,
-            viewOnce: true
-        };
-
-        await conn.sendMessage(m.chat, buttonMessage, { quoted: fake });
+            image: fs.existsSync(imagePath) ? { url: imagePath } : undefined,
+            buttons: [
+                quickReply('🗑️ تنظيف الجلسة', `${usedPrefix}صلح جلسة`),
+                quickReply('🗄️ تنظيف قاعدة البيانات', `${usedPrefix}صلح داتا`),
+                quickReply('⚠️ تنظيف الملفات غير ضرورية', `${usedPrefix}تنظيف`),
+            ],
+            quoted: fake,
+        });
         return;
     }
 

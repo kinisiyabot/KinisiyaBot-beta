@@ -60,6 +60,31 @@ test('a non-command message is ignored', async () => {
   assert.equal(await run('hello there', '3EB0ABCDEF1234'), 0)
 })
 
+function makeGroupMsg(text, id, sender) {
+  return proto.WebMessageInfo.fromObject({
+    key: { remoteJid: '123456789@g.us', fromMe: false, id, participant: sender },
+    message: { conversation: text },
+    pushName: 'Tester'
+  })
+}
+
+test('a private non-owner command is blocked with a notice', async () => {
+  sent.length = 0
+  const sender = '212600000000@s.whatsapp.net'
+  await handler.call(conn, { messages: [makeMsg('.ping', 'PRIV1', sender)], type: 'notify' })
+  await new Promise((r) => setTimeout(r, 300))
+  assert.equal(sent.length, 1)
+  assert.match(JSON.stringify(sent[0]), /الأوامر في الخاص/)
+})
+
+test('a group non-owner command still runs', async () => {
+  sent.length = 0
+  const sender = '212600000000@s.whatsapp.net'
+  await handler.call(conn, { messages: [makeGroupMsg('.ping', 'GRP1', sender)], type: 'notify' })
+  await new Promise((r) => setTimeout(r, 300))
+  assert.ok(sent.length >= 1)
+})
+
 // رسالة تعذّر فك تشفيرها (Bad MAC) تصل كـ CIPHERTEXT بلا محتوى: يجب تخطيها
 // فقط بلا رد وبلا رمي استثناء، مع الإبقاء على بقية البوت يعمل.
 global.sessions = 'tests/.no-such-session-dir'

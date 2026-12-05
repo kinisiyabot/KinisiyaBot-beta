@@ -23,7 +23,7 @@ global.suittag = []
 global.prems = []
 
 // Configuración de sesión y conexión
-global.sessions = 'session'
+global.sessions = process.env.SESSIONS || 'session'
 global.nameqr = 'kinisiya-MD'
 global.jadi = 'session'
 global.freddyJadibts = true
