@@ -1,13 +1,26 @@
 // معلومات المنصة اللي عليها البوت (رابط + حساب) — للمطور فقط وفـ الخاص.
 import os from 'os';
+import fs from 'fs';
+import path from 'path';
+
+// القيم كتجي من البيئة، وإلا من session/panel.json (خارج git).
+function readConfig() {
+    let file = {};
+    try {
+        file = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'session', 'panel.json'), 'utf8'));
+    } catch { /* ما كاينش */ }
+    return {
+        url: process.env.PANEL_URL || file.url || '',
+        user: process.env.PANEL_USER || file.user || '',
+        pass: process.env.PANEL_PASSWORD || file.password || '',
+    };
+}
 
 const handler = async (m, { conn, isROwner }) => {
     if (!isROwner) return;
     if (m.isGroup) return m.reply('🔒 الأمر خاص — استعملو فـ الشات الخاص بوحدك.');
 
-    const url = process.env.PANEL_URL || '';
-    const user = process.env.PANEL_USER || '';
-    const pass = process.env.PANEL_PASSWORD || '';
+    const { url, user, pass } = readConfig();
 
     const uptimeH = (os.uptime() / 3600).toFixed(1);
     const info = [
@@ -28,6 +41,8 @@ const handler = async (m, { conn, isROwner }) => {
         await m.reply(
             `ℹ️ باش يبانو الرابط وكلمة السر، زيدهم فـ متغيرات البيئة ديال الاستضافة:\n\n` +
             `PANEL_URL=https://...\nPANEL_USER=...\nPANEL_PASSWORD=...\n\n` +
+            `أو حطهم فـ ملف *session/panel.json* (خارج git):\n` +
+            `{"url":"https://...","user":"...","password":"..."}\n\n` +
             `ما كنكتبهمش فـ الكود باش ما يتسربوش فـ GitHub.`
         );
     }
