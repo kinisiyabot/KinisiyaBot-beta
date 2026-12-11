@@ -19,7 +19,8 @@
     "audit:plugins": "node scripts/audit-plugins.mjs",
     "audit:menu": "node scripts/audit-menu.mjs",
     "audit:buttons": "node scripts/audit-buttons.mjs",
-    "core:hash": "node scripts/core-hash.mjs"
+    "core:hash": "node scripts/core-hash.mjs",
+    "smoke:commands": "node scripts/smoke-commands.mjs"
   },
   "author": "kinisiya bot (https://t.me/yertchi_kunusua)",
   "homepage": "https://github.com/kinisiyabot/KinisiyaBot-beta",
@@ -76,7 +77,6 @@
     "pino": "^8.6.1",
     "qrcode": "^1.5.1",
     "qs": "^6.17.1",
-    "sharp": "^0.34.5",
     "similarity": "^1.2.1",
     "syntax-error": "^1.4.0",
     "terminal-image": "^2.0.0",
@@ -86,11 +86,7 @@
     "yt-search": "^2.10.3"
   },
   "optionalDependencies": {
-    "moment-timezone": "^0.5.37",
-    "wa-sticker-formatter": "^4.3.2"
-  },
-  "overrides": {
-    "sharp": "^0.34.5"
+    "moment-timezone": "^0.5.37"
   },
   "engines": {
     "node": ">=22.0.0"

@@ -3,7 +3,7 @@ let handler = async (m, { conn, usedPrefix, text }) => {
     if (conn.user.jid !== global.conn.user.jid) throw false;
 
     // 👥 جمع جميع البوتات الفرعية المتصلة
-    let users = [...new Set([...global.conns.filter(c => c.user && c.state !== 'close').map(c => c.user.jid)])];
+    let users = [...new Set([...(global.conns || []).filter(c => c.user && c.state !== 'close').map(c => c.user.jid)])];
 
     // 📄 تحديد النص الذي سيتم بثه
     let cc = text ? m : m.quoted ? await m.getQuotedObj() : false || m;

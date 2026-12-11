@@ -117,6 +117,9 @@ let handler = async (m, { conn, usedPrefix: _p, command }) => {
 
     // خزّن اللغة المختارة
     if (global.db?.data?.users?.[m.sender]) global.db.data.users[m.sender].lang = lang
+    // في المجموعات تُحفظ اللغة على الشات نفسه حتى تُترجم ردود كل البلوجنات
+    // في هذه المجموعة، لا ردود القائمة فقط.
+    if (m.isGroup && global.db?.data?.chats?.[m.chat]) global.db.data.chats[m.chat].lang = lang
 
     const speed = performance.now().toFixed(4)
     const mentionId = m.sender ? m.sender.split('@')[0] : ''

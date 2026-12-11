@@ -181,15 +181,52 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   + `useMultiFileAuthState` at import time) are now loaded through
   `loadPlugin()` instead of a top-level `import`, so they can't stall boot.
 
-- **One `sharp` for the whole tree (npm `overrides`)**: `wa-sticker-formatter`
-  depends on `sharp@^0.30`, whose prebuilt `sharp-linux-x64` binary is missing on
-  a fresh install, so `plugins/ستيك.js` failed to load with
-  `Cannot find module '../build/Release/sharp-linux-x64.node'`. The root
-  `dependencies` already pin `sharp@^0.34.5`, which ships working binaries and
-  is API-compatible with `wa-sticker-formatter`'s usage (`toFormat('webp')`,
-  `resize`, `fit.cover/contain`, `composite`, `.webp()`). `package.json`'s
-  `overrides: { "sharp": "^0.34.5" }` collapses the nested copy into the root
-  one, so there is a single working `sharp`. Run `npm install` after editing it.
+- **No `sharp`, no `wa-sticker-formatter` — stickers are ffmpeg-only**: both
+  packages were removed from `dependencies`/`optionalDependencies`. `sharp` ships
+  no prebuilt binary for Termux/Android-arm and its source build needs libvips,
+  so `npm install` failed there with
+  `Cannot find module '../build/Release/sharp-linux-x64.node'`.
+  `lib/sticker.js` now has a single conversion path (`sticker6` → ffmpeg +
+  `node-webpmux`) and throws a clear Arabic message telling the user to install
+  ffmpeg when `global.support.ffmpeg === false`. `plugins/ستيك.js` calls
+  `sticker()` from that lib. `@whiskeysockets/baileys` still declares `sharp`
+  but imports it lazily and falls back to `jimp`, which is a root dependency, so
+  a missing sharp no longer breaks anything. Do not re-add either package.
+
+- **Translation is applied on the send path, so it covers every plugin**:
+  `lib/translate.js` exports `translateOutgoing()` / `localizeContent()`, and
+  `lib/simple.js`'s `sendMessage` override calls `localizeContent(jid, content)`
+  before anything else. The language comes from `chats[<jid>].lang` (groups, set
+  by `plugins/menu.js`) or `users[<jid>].lang` (private chats). Arabic chats cost
+  nothing (early return); other languages go dictionary → Google Translate with a
+  3 s timeout and an in-memory cache, and fall back to the original text on any
+  error, so a message is never lost. URLs and `@mentions` are masked before
+  translation. `TRANSLATE_OFF=1` disables it. Tests: `tests/translate.test.js`.
+
+- **Shared globals live in `lib/globals.js`** (`global.loading`, `global.config`,
+  `global.conns`), imported by `index.js` before the plugin scan. They used to be
+  defined inside `plugins/مان.js`, so `plugins/otp-sensor.js` threw
+  `global.loading is not a function` whenever it happened to load first.
+  For the same reason `filesInit()` loads `PRIORITY_PLUGINS` (`_content.js`,
+  which defines `global.lenguajeGB` and the channel links) **sequentially and
+  first**; everything else stays parallel. Never move a global definition into a
+  plugin again.
+
+- **`npm run smoke:commands`** calls every plugin command once with empty text in
+  an isolated child process (DNS + `child_process` blocked, 4 s per command) and
+  fails on load errors, real exceptions and timeouts. A plugin that throws a
+  *string* (`throw '⚠️ أدخل النص'`) is treated as a normal user message, not a
+  failure. Remaining failures are network-only (they need an external API). It
+  removes the `temp/` backup dump some plugins create.
+
+- **`global.dfail` has an `error` style**: a plugin that throws now replies
+  `⚠️ تعذّر تنفيذ الأمر *<cmd>*` instead of sending `undefined` (the style map
+  had no `error` key, so `styles[type]` was undefined).
+
+- **Quiz data lives in `src/game/*.json`** as `[{ "question", "response" }]`:
+  `تاريخ.json`, `عواصم.json`, `كت.json` were missing (the plugins crashed with
+  `ENOENT`), and `plugins/اجابه 2.js` matches `m.text` against `response`
+  exactly (case-insensitive) with `similarity` ≥ 0.72 as "close".
 
 - **Plugin module bodies must not `throw` at import time for missing optional
   data**: `loadPlugin()` treats a top-level throw as a load failure and skips

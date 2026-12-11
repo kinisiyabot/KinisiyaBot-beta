@@ -43,7 +43,8 @@ global.mid = {
 
 // 4. نصوص اللغات العامة (lenguajeGB)
 global.lenguajeGB = {
-    smsAvisoIIG: () => `📢 *تنسيق وتنبيه جديد من KINISIYA BOT:*\n\n`
+    smsAvisoIIG: () => `📢 *تنسيق وتنبيه جديد من KINISIYA BOT:*\n\n`,
+    smsSoloOwnerJB: () => `⚠️ هذا الأمر متاح للمالك فقط.`
 };
 
 export default {

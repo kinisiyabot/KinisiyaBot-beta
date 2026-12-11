@@ -22,7 +22,15 @@ const handler = async (m, { conn, text, usedPrefix: prefijo }) => {
     let imageUrl = groupImage ? groupImage : 'https://files.catbox.moe/lo9kmk.jpg';
 
     // إعداد الصورة التي سيتم إرسالها
-    var imageMedia = await prepareWAMessageMedia({ image: { url: imageUrl } }, { upload: conn.waUploadToServer });
+    let imageMedia = null;
+    try {
+        imageMedia = await prepareWAMessageMedia({ image: { url: imageUrl } }, { upload: conn.waUploadToServer });
+    } catch (e) {
+        imageMedia = null;
+    }
+    if (!imageMedia?.imageMessage) {
+        return conn.reply(m.chat, `🔗 رابط المجموعة:\n${link}`, m);
+    }
 
     if (device !== 'desktop' && device !== 'web') {
         // إعداد الرسالة التفاعلية
