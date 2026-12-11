@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { sendVoiceNote } from '../lib/audio.js';
 
 let handler = async (m, { args, conn }) => {
     if (!args[0]) return m.reply("❌ يرجى إدخال النص المُراد تحويله إلى صوت.\n\n*مثال:* .tts مرحباً بك");
@@ -20,15 +21,7 @@ let handler = async (m, { args, conn }) => {
             },
         });
 
-        await conn.sendMessage(
-            m.chat,
-            { 
-                audio: Buffer.from(res.data), 
-                mimetype: "audio/mpeg", 
-                ptt: true 
-            },
-            { quoted: m }
-        );
+        await sendVoiceNote(conn, m.chat, Buffer.from(res.data), { quoted: m });
     } catch (err) {
         console.error("TTS Error:", err);
         m.reply("❌ حدث خطأ أثناء تحويل النص لصوت.");
