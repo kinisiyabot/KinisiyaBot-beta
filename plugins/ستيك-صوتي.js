@@ -1,38 +1,47 @@
 // ملصق متحرك + الصوت ديالو فـ رسالة صوتية.
 // واتساب ما كيدعمش الصوت داخل الملصق، لهذا كنصيفطو الملصق المتحرك
-// ووراه الصوت مباشرة.
+// ووراه الصوت مباشرة. كيخدم بجوج:
+//   • بالرد على فيديو: كياخد الفيديو ويقصّ أول 6 ثواني.
+//   • بالاسم فقط (بحال «ستيك» و«حزمة»): كيقلب على فيديو بصوت فـ تيك توك.
+import axios from 'axios';
 import { sticker } from '../lib/sticker.js';
-import { toVoiceNote } from '../lib/audio.js';
+import { toVoiceNote, trimVideo } from '../lib/audio.js';
 
-const handler = async (m, { conn, usedPrefix, command }) => {
-  const target = m.quoted ? m.quoted : m;
-  const mimetype = target.mimetype || '';
-  const isVideo = /video|gif/i.test(mimetype);
-  const isImage = /image/i.test(mimetype);
+const MAX_SECONDS = 6;
 
-  if (!isVideo && !isImage) {
-    return m.reply(`⚠️ رُد على فيديو (أو صورة متحركة) بـ *${usedPrefix + command}*.\n\n📌 كنديرو ملصق متحرك + الصوت ديال الفيديو فـ رسالة صوتية.`);
+async function downloadBuffer(url) {
+  const res = await axios.get(url, {
+    responseType: 'arraybuffer',
+    timeout: 30000,
+    maxContentLength: 50 * 1024 * 1024,
+    headers: { 'user-agent': 'Mozilla/5.0' },
+  });
+  return Buffer.from(res.data);
+}
+
+async function searchVideos(query, want) {
+  const res = await axios.get(`${global.API_BASE}/api/v1/search/tiktok`, {
+    params: { text: query },
+    timeout: 20000,
+  });
+  const videos = res.data?.videos || [];
+  const urls = [];
+  for (const v of videos) {
+    const url = v?.play || v?.url;
+    if (url && !urls.includes(url)) urls.push(url);
+    if (urls.length >= want) break;
   }
+  return urls;
+}
 
-  await m.react('⌛');
-
-  let buffer;
-  try {
-    buffer = await target.download();
-  } catch (e) {
-    await m.react('❌');
-    return m.reply(`❌ ما قدرتش نحمّل الملف: ${e.message}`);
-  }
-
-  if (!buffer?.length) {
-    await m.react('❌');
-    return m.reply('❌ الملف خاوي، جرّب مرة أخرى.');
-  }
-
+async function sendPair(m, conn, buffer) {
+  // نقصّو الفيديو قبل التحويل: ملصق واتساب قصير وصغير، والفيديو الكامل
+  // كيخلي التحويل يطول أو يفشل (وكذلك الصوت كيكون طويل بزاف).
+  const clip = (await trimVideo(buffer, MAX_SECONDS)) || buffer;
   let sent = 0;
 
   try {
-    const webp = await sticker(buffer, null, 'KINISIYA SOUND', '𝐊𝐈𝐍𝐈𝐒𝐈𝐘𝐀 𝐁𝐎𝐓');
+    const webp = await sticker(clip, null, 'KINISIYA SOUND', '𝐊𝐈𝐍𝐈𝐒𝐈𝐘𝐀 𝐁𝐎𝐓');
     if (Buffer.isBuffer(webp) && webp.length) {
       await conn.sendMessage(m.chat, { sticker: webp }, { quoted: m });
       sent++;
@@ -41,33 +50,119 @@ const handler = async (m, { conn, usedPrefix, command }) => {
     console.error(`⚠️ ستيك-صوتي: فشل الملصق: ${e.message}`);
   }
 
-  if (isVideo) {
-    try {
-      const voice = await toVoiceNote(buffer);
-      if (voice) {
-        await conn.sendMessage(
-          m.chat,
-          { audio: voice, mimetype: 'audio/ogg; codecs=opus', ptt: true },
-          { quoted: m }
-        );
-        sent++;
-      }
-    } catch (e) {
-      console.error(`⚠️ ستيك-صوتي: فشل الصوت: ${e.message}`);
+  try {
+    const voice = await toVoiceNote(clip);
+    if (voice) {
+      await conn.sendMessage(
+        m.chat,
+        { audio: voice, mimetype: 'audio/ogg; codecs=opus', ptt: true },
+        { quoted: m }
+      );
+      sent++;
     }
+  } catch (e) {
+    console.error(`⚠️ ستيك-صوتي: فشل الصوت: ${e.message}`);
   }
 
-  await m.react(sent ? '✅' : '❌');
-  if (!sent) return m.reply('❌ فشل التحويل، جرّب فيديو أقصر.');
+  return sent;
+}
+
+const MIN_COUNT = 10;
+const MAX_COUNT = 30;
+const DEFAULT_COUNT = 10;
+
+function parseQuery(raw) {
+  const parts = (raw || '').trim().split(/\s+/).filter(Boolean);
+  const last = parts[parts.length - 1] || '';
+  if (parts.length > 1 && /^\d+$/.test(last)) {
+    const n = Math.min(MAX_COUNT, Math.max(MIN_COUNT, parseInt(last, 10)));
+    return { query: parts.slice(0, -1).join(' '), count: n };
+  }
+  return { query: parts.join(' '), count: DEFAULT_COUNT };
+}
+
+const handler = async (m, { conn, usedPrefix, command, text }) => {
+  const { query, count } = parseQuery(text);
+  const target = m.quoted ? m.quoted : m;
+  const mimetype = target.mimetype || '';
+  const isVideo = /video|gif/i.test(mimetype);
+
+  if (!query && !isVideo) {
+    return m.reply(
+      `⚠️ كتب الاسم اللي بغيتي، أو رُد على فيديو.\n\n` +
+      `مثال:\n*${usedPrefix + command} كراش*\n*${usedPrefix + command} ضحك*\n\n` +
+      `📌 كنجيبو فيديوهات متحركة + الصوت ديالها فـ رسائل صوتية (أول ${MAX_SECONDS} ثواني).\n` +
+      `🔢 زيد العدد من ${MIN_COUNT} ل ${MAX_COUNT}: *${usedPrefix + command} ضحك 20*`
+    );
+  }
+
+  await m.react('⌛');
+
+  // الرد على فيديو: واحد فقط.
+  if (!query) {
+    let buffer;
+    try {
+      buffer = await target.download();
+    } catch (e) {
+      await m.react('❌');
+      return m.reply(`❌ ما قدرتش نحمّل الملف: ${e.message}`);
+    }
+    if (!buffer?.length) {
+      await m.react('❌');
+      return m.reply('❌ الملف خاوي، جرّب مرة أخرى.');
+    }
+    const sent = await sendPair(m, conn, buffer);
+    await m.react(sent ? '✅' : '❌');
+    if (!sent) return m.reply('❌ فشل التحويل، جرّب فيديو أقصر.');
+    return conn.reply(m.chat, '✅ *تم!*\n🎬 ملصق متحرك + 🔊 الصوت فـ رسالة صوتية.', m);
+  }
+
+  await conn.reply(m.chat, `> 🔎 كنقلب على ${count} فيديو بصوت لـ *"${query}"*...`, m);
+
+  let urls = [];
+  try {
+    urls = await searchVideos(query, count);
+  } catch (e) {
+    console.error(`⚠️ ستيك-صوتي: فشل البحث: ${e.message}`);
+  }
+
+  if (!urls.length) {
+    await m.react('❌');
+    return m.reply(
+      `❌ ما لقيتش فيديوهات لـ *"${query}"*.\n\n` +
+      `جرّب كلمة أخرى، ولا رُد على فيديو/جيف مباشرة بالأمر.`
+    );
+  }
+
+  let done = 0;
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < urls.length) {
+      const url = urls[cursor++];
+      try {
+        const buffer = await downloadBuffer(url);
+        if (!buffer?.length) continue;
+        const sent = await sendPair(m, conn, buffer);
+        if (sent) done++;
+      } catch (e) {
+        console.error(`⚠️ ستيك-صوتي: ${e.message}`);
+      }
+    }
+  };
+  await Promise.all([worker(), worker()]);
+
+  await m.react(done ? '✅' : '❌');
+  if (!done) return m.reply('❌ فشل التحويل، جرّب كلمة أخرى أو فيديو أقصر.');
 
   await conn.reply(
     m.chat,
-    `✅ *تم!*\n🎬 ملصق ${isVideo ? 'متحرك' : 'ثابت'} + 🔊 الصوت فـ رسالة صوتية.\n\n> واتساب ما كيسمحش بالصوت داخل الملصق نفسه، لهذا كنصيفطو معاه.`,
+    `✅ *تم!*\n🎬 *${done}* ملصق متحرك + 🔊 نفس العدد فـ رسائل صوتية.\n` +
+    `🔎 *البحث:* ${query}\n\n> واتساب ما كيسمحش بالصوت داخل الملصق نفسه، لهذا كنصيفطو معاه.`,
     m
   );
 };
 
-handler.help = ['ستيك-صوتي (رد على فيديو)'];
+handler.help = ['ستيك-صوتي <اسم>', 'ستيك-صوتي (رد على فيديو)'];
 handler.tags = ['sticker', 'tools'];
 handler.command = /^(ستيك-صوتي|ستيكر-صوتي|ملصق-صوتي)$/i;
 
