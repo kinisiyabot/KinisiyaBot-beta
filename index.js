@@ -30,6 +30,7 @@ import path, { join, dirname } from 'path';
 import { Boom } from '@hapi/boom';
 import { makeWASocket, protoType, serialize } from './lib/simple.js';
 import './lib/config.js';
+import { ensureFfmpegBinaries } from './lib/ffmpeg.js';
 import { resolvePluginExports, unloadPlugin as unloadPluginFile } from './lib/plugin-loader.js';
 import { loadPlugin, DEFAULT_PLUGIN_TIMEOUT } from './lib/plugin-load.js';
 import { selfHeal, installConsoleMonitor, announceRestart, flushSelfHeal } from './lib/self-heal.js';
@@ -541,6 +542,9 @@ await global.reloadHandler();
 
 // Verificacion de dependencias (ffmpeg, imagemagick, etc)
 async function _quickTest() {
+    // الحزم الاختيارية ffmpeg-static/ffprobe-static تُضاف إلى PATH هنا قبل
+    // الفحص، حتى تعمل الملصقات وتحويل الصوت على استضافة بلا ffmpeg نظامي.
+    await ensureFfmpegBinaries();
     const test = await Promise.all([
         spawn('ffmpeg'),
         spawn('ffprobe'),
@@ -567,19 +571,30 @@ async function _quickTest() {
 }
 
 // Limpieza periodica de la carpeta tmp
+// نحذف فقط الملفات القديمة: الحذف الكامل كل 30 ثانية كان يمسح ملفات
+// الملصقات/الصوت أثناء استخدامها، فتفشل بـ ENOENT ويُبلّغ التصحيح الذاتي.
+const TMP_MAX_AGE_MS = 10 * 60 * 1000;
 setInterval(async () => {
     const tmpDir = join(__dirname, 'tmp');
     try {
+        const now = Date.now();
         const filenames = readdirSync(tmpDir);
+        let deleted = 0;
         filenames.forEach(file => {
             const filePath = join(tmpDir, file);
-            unlinkSync(filePath);
+            try {
+                if (now - statSync(filePath).mtimeMs < TMP_MAX_AGE_MS) return;
+                unlinkSync(filePath);
+                deleted++;
+            } catch {
+                // ملف اختفى أو ما زال قيد الاستخدام: نتركه للدورة القادمة.
+            }
         });
-        console.log(chalk.gray(`→ TMP folder files deleted 🍷`));
+        if (deleted) console.log(chalk.gray(`→ TMP folder files deleted 🍷`));
     } catch {
         console.log(chalk.gray(`→ The files in the TMP folder could not be deleted 🍷`));
     }
-}, 30 * 1000);
+}, 60 * 1000);
 
 _quickTest().catch(console.error);
 

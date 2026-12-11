@@ -304,3 +304,25 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   (and for any command in a group).
   Tests: `tests/command-policy.test.js`, `tests/local-ai.test.js`,
   `tests/dispatch.test.js` (private non-owner blocked, group allowed).
+
+- **زرّ معرّفه يحمل البادئة يُنفَّذ مرّتين إن أعاد `_templateResponse` إرساله**:
+  `m.text` لردّ الزر يساوي معرّفه (`.اوامر`، `.answer_3`)، فالمسار العادي في
+  `handler` ينفّذ الأمر أصلاً. إعادة الإرسال كانت تُنفّذه ثانيةً (قائمة مرّتين،
+  أو «إجابة صحيحة» ثم «لا يوجد اختبار نشط»). القاعدة الآن: لا إعادة إرسال إذا
+  كان `m.text` يبدأ ببادئة ويساوي `route.normalized`. المعرّفات بلا بادئة
+  (`answer_3`, `rate_5`) تُعاد كما هي. الاختبار:
+  `tests/button-no-double-dispatch.test.js`.
+
+- **زرّ ميت يُردّ عليه**: `routeButtonReply` يعيد `{handled:false, id}` لمعرّف
+  مقروء بلا بلوجن؛ لا تخرج من `all` قبل فحص `route.id` وإلا عاد الصمت.
+
+- **ffmpeg مرفق مع المشروع**: `ffmpeg-static` و`ffprobe-static` في
+  `optionalDependencies`، و`lib/ffmpeg.js` (`ensureFfmpegBinaries`) يضيف
+  مجلديهما إلى `PATH` قبل `_quickTest()` في `index.js`. بدون ذلك لا ملصقات ولا
+  صوت على استضافة بلا ffmpeg نظامي. `lib/sticker.js` ينشئ `tmp/` بنفسه
+  (`mkdir recursive`) لأن التنصيب الجديد قد لا يحتويه. الاختبار:
+  `tests/ffmpeg-bootstrap.test.js`.
+
+- **منظّف `tmp/` يحذف القديم فقط**: الحذف الكامل كل 30 ثانية كان يمسح ملفات
+  الملصقات/الصوت أثناء تحويلها (ENOENT → unhandled rejection → تنبيه
+  التصحيح الذاتي). الآن يُحذف ما تجاوز عمره 10 دقائق، كل 60 ثانية.

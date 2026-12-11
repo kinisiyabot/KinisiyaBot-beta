@@ -42,6 +42,8 @@ function buttonMessage(selectedButtonId, selectedDisplayText) {
     mentionedJid: [],
     key: { id: 'ABC' },
     isGroup: false,
+    replies: [],
+    reply(text) { this.replies.push(text); return Promise.resolve() },
     message: { buttonsResponseMessage: { selectedButtonId, selectedDisplayText } }
   }
 }
@@ -85,11 +87,13 @@ test('_templateResponse ignores non-button messages', async () => {
   assert.equal(emitted.length, 0)
 })
 
-test('_templateResponse ignores button ids that match no plugin', async () => {
+test('_templateResponse answers button ids that match no plugin', async () => {
   const { ctx, emitted } = makeCtx()
   const mod = await loadTemplateResponse()
-  await mod.all.call(ctx, buttonMessage('.nope_unknown'), {})
+  const m = buttonMessage('.nope_unknown')
+  await mod.all.call(ctx, m, {})
   assert.equal(emitted.length, 0)
+  assert.equal(m.replies.length, 1, 'a dead button must not stay silent')
 })
 
 test('_templateResponse is isolated between runs (الخطأ 5)', async () => {
@@ -97,9 +101,11 @@ test('_templateResponse is isolated between runs (الخطأ 5)', async () => {
   global.plugins = { 'menu.js': { command: ['menu_en'] } }
   const { ctx, emitted } = makeCtx()
   const mod = await loadTemplateResponse()
-  await mod.all.call(ctx, buttonMessage('.menu_ar'), {})
-  // menu_ar غير مُسجَّل في هذه المجموعة -> لا إرسال
+  const m = buttonMessage('.menu_ar')
+  await mod.all.call(ctx, m, {})
+  // menu_ar غير مُسجَّل في هذه المجموعة -> لا إعادة إرسال، وردّ تنبيه فقط
   assert.equal(emitted.length, 0)
+  assert.equal(m.replies.length, 1)
 })
 
 test('menu.js really registers every language-picker command (الخطأ 4)', async () => {

@@ -18,7 +18,8 @@ export async function all(m, chatUpdate) {
 
   const route = routeButtonReply(m, { conn: this })
   if (route.silent) return
-  if (!route.handled && !route.unreadable) return
+  // ليست ردّ زرّ إطلاقاً: اتركها للمسار العادي.
+  if (!route.handled && !route.unreadable && !route.id) return
 
   if (route.unreadable) {
     await m.reply('⚠️ وصلت ضغطة زر لكن بدون معرّف صالح. أرسل الأمر نصّاً.')
@@ -32,6 +33,12 @@ export async function all(m, chatUpdate) {
     await m.reply(`⚠️ هذا الزر لم يعد مرتبطاً بأمر (${route.id}).\nجرّب .قائمة`)
     return
   }
+
+  // زرّ معرّفه بادئة كاملة (مثل `.اوامر` أو `.answer_3`): `m.text` يساوي
+  // المعرّف نفسه، فالمسار العادي في handler ينفّذ الأمر أصلاً. إعادة إرساله
+  // هنا كانت تنفّذه مرّتين (ردّ مكرّر، أو «صحيح» ثم «لا توجد فعالية»).
+  const directText = String(m.text || '').trim()
+  if (/^[#!./-]/.test(directText) && directText === route.normalized) return
 
   // نُعيد المعرّف الأصلي كاملاً (مع الوسائط) لا الأمر المنقّى فقط.
   const msg = await buildButtonUpsert({
