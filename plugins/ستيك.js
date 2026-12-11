@@ -3,6 +3,7 @@
 // تابع قناة 𝐊𝐈𝐍𝐈𝐒𝐈𝐘𝐀 𝐁𝐎𝐓 في واتساب: https://whatsapp.com/channel/0029Vb80wch30LKFioKenc2V
 
 import axios from 'axios';
+import { searchImages } from '../lib/images.js';
 import { sticker } from '../lib/sticker.js';
 
 let handler = async (m, { conn, usedPrefix, command, text }) => {
@@ -11,10 +12,10 @@ let handler = async (m, { conn, usedPrefix, command, text }) => {
   // استخراج الكلمة والعدد بشكل صحيح
   const match = text.trim().match(/^(.*?)(?:\s+(\d+))?$/);
   const query = match[1]?.trim();
-  let count = parseInt(match[2]) || 5;
+  let count = parseInt(match[2]) || 10;
 
   if (!query) return m.reply(`⚠️ يرجى كتابة نص البحث بشكل صحيح.`);
-  if (count > 20) count = 20;
+  if (count > 60) count = 60;
 
   await m.react('⌛');
   await conn.reply(m.chat, `> ⏳ *جاري البحث عن ${count} صورة وتحويلها لملصقات...*`, m);
@@ -22,14 +23,7 @@ let handler = async (m, { conn, usedPrefix, command, text }) => {
   let images = [];
 
   try {
-    const res = await axios.get('' + global.API_BASE + '/api/v1/search/pinterest', {
-      params: { query },
-      timeout: 10000
-    });
-
-    if (res.data?.pins && Array.isArray(res.data.pins)) {
-      images = res.data.pins.map(pin => pin.image).filter(Boolean).slice(0, count);
-    }
+    images = await searchImages(query, count);
   } catch (e) {
     console.error(`⚠️ خطأ في جلب الصور: ${e.message}`);
   }
