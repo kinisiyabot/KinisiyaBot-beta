@@ -1,112 +1,68 @@
-// • Feature : TikTok search
+// • Feature : TikTok download + search
 // • Developers : izana x radio
-// • Channel : https://whatsapp.com/channel/0029VbB2Uwg11ulIMA9bfq2c
-import fetch from 'node-fetch';
-import * as pkg from '@whiskeysockets/baileys';
-const { proto, generateWAMessageFromContent, generateWAMessageContent } = pkg;
+import fetch from "node-fetch";
+import { fetchTiktok, isTiktokUrl, tiktokCaption } from "../lib/tiktok.js";
+
+async function sendVideo(m, conn, url) {
+    const info = await fetchTiktok(url);
+    if (!info.video) throw new Error("no video url");
+    if (info.cover) {
+        await conn.sendMessage(m.chat, { image: { url: info.cover }, caption: tiktokCaption(info) }, { quoted: m });
+    }
+    await conn.sendMessage(m.chat, { video: { url: info.video }, caption: "🎥 *الفيديو بدون علامة مائية*" }, { quoted: m });
+    if (info.audio) {
+        await conn.sendMessage(m.chat, { audio: { url: info.audio }, mimetype: "audio/mpeg" }, { quoted: m });
+    }
+}
 
 const handler = async (m, { conn, args, usedPrefix, command }) => {
+    const input = args.join(" ").trim();
+    if (!input) {
+        return conn.reply(m.chat, `[❗️] استخدم الأمر هكذا:\n${usedPrefix}${command} <رابط أو كلمة بحث>\nمثال: ${usedPrefix}${command} eminem`, m);
+    }
+
+    if (isTiktokUrl(input)) {
+        try {
+            await conn.reply(m.chat, "⏳ جاري تحميل الفيديو ...", m);
+            await sendVideo(m, conn, input);
+        } catch (e) {
+            console.error("tiktok download error:", e.message);
+            await conn.reply(m.chat, "❌ تعذّر تحميل الفيديو، جرّب رابط آخر.", m);
+        }
+        return;
+    }
+
+    await conn.reply(m.chat, "⏳ جاري البحث في تيك توك ...", m);
+    let videos = [];
     try {
-        if (!args[0]) {
-            return conn.reply(
-                m.chat,
-                `[❗️] استخدم الأمر هكذا:
-${usedPrefix}${command} <كلمة البحث>
-مثال: ${usedPrefix}${command} eminem`,
-                m
-            );
-        }
-
-        const query = encodeURIComponent(args.join(' '));
-        const apiUrl = `${global.API_BASE}/api/v1/search/tiktok?text=${query}`;
-
-        await conn.reply(m.chat, '⏳ جاري البحث في تيك توك ...', m);
-
-        const res = await fetch(apiUrl);
+        const res = await fetch(`${global.API_BASE}/api/v1/search/tiktok?text=${encodeURIComponent(input)}`, {
+            signal: AbortSignal.timeout(20000),
+        });
         const data = await res.json();
+        videos = Array.isArray(data?.videos) ? data.videos : [];
+    } catch (e) {
+        console.error("tiktok search error:", e.message);
+    }
 
-        if (!data.status || !data.videos || data.videos.length === 0) {
-            return conn.reply(
-                m.chat,
-                `❌ ما فيش نتائج ل "${args.join(' ')}"`,
-                m
-            );
-        }
-
-        const cards = await Promise.all(
-            data.videos.slice(0, 3).map(async (video) => {
-                const videoMsg = await generateVideoMessage(conn, video.play);
-
-                return {
-                    body: proto.Message.InteractiveMessage.Body.fromObject({
-                        text: ''
-                    }),
-                    footer: proto.Message.InteractiveMessage.Footer.fromObject({
-                        text: '🩸 تيك توك فيديو'
-                    }),
-                    header: proto.Message.InteractiveMessage.Header.fromObject({
-                        title: video.title || 'بدون عنوان',
-                        hasMediaAttachment: true,
-                        videoMessage: videoMsg
-                    }),
-                    nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
-                        buttons: []
-                    })
-                };
-            })
-        );
-
-        const msg = generateWAMessageFromContent(
+    if (!videos.length) {
+        return conn.reply(
             m.chat,
-            {
-                viewOnceMessage: {
-                    message: {
-                        messageContextInfo: {
-                            deviceListMetadata: {},
-                            deviceListMetadataVersion: 2
-                        },
-                        interactiveMessage: proto.Message.InteractiveMessage.fromObject({
-                            body: proto.Message.InteractiveMessage.Body.create({
-                                text: `🎬 *نتائج البحث عن:* ${args.join(' ')}`
-                            }),
-                            footer: proto.Message.InteractiveMessage.Footer.create({
-                                text: '🔎 بواسطة: Dark API'
-                            }),
-                            header: proto.Message.InteractiveMessage.Header.create({
-                                hasMediaAttachment: false
-                            }),
-                            carouselMessage: proto.Message.InteractiveMessage.CarouselMessage.fromObject({
-                                cards
-                            })
-                        })
-                    }
-                }
-            },
-            { quoted: m }
-        );
-
-        await conn.relayMessage(m.chat, msg.message, { messageId: msg.key.id });
-
-    } catch (err) {
-        console.error(err);
-        conn.reply(
-            m.chat,
-            `❌ حصل خطأ أثناء جلب فيديوهات تيك توك!\n\n${err}`,
+            `❌ البحث في تيك توك ما رجعش نتائج لـ "${input}".\n\n📎 ابعت رابط الفيديو مباشرة وكنحمّلو:\n${usedPrefix}${command} https://vm.tiktok.com/...`,
             m
         );
     }
+
+    for (const video of videos.slice(0, 3)) {
+        try {
+            await sendVideo(m, conn, video.play || video.url);
+        } catch (e) {
+            console.error("tiktok send error:", e.message);
+        }
+    }
 };
 
-async function generateVideoMessage(conn, videoUrl) {
-    const { videoMessage } = await generateWAMessageContent(
-        { video: { url: videoUrl } },
-        { upload: conn.waUploadToServer }
-    );
-    return videoMessage;
-}
-
-handler.help = ['تيكتوك <بحث>'];
-handler.tags = ['downloader'];
+handler.help = ["تيكتوك <رابط|كلمة>"];
+handler.tags = ["downloader"];
 handler.command = /^(تيكتوك|tiktok|توك)$/i;
 
 export default handler;

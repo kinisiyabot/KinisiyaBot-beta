@@ -62,63 +62,51 @@ async function searchCharacter(m, conn, englishName, displayName) {
     return m.reply(`❌ لم يتم العثور على نتائج لـ *${displayName}*.`);
   }
 
-  let imagesList = [];
-  let counter = 1;
-  for (let imageUrl of images) {
-    const imageMessage = await createImageMessage(conn, imageUrl);
-    if (!imageMessage) continue;
-
-    imagesList.push({
-      body: proto.Message.InteractiveMessage.Body.fromObject({
-        text: `🔎 *${displayName}* - 📸 صورة ${counter++}`
-      }),
-      header: proto.Message.InteractiveMessage.Header.fromObject({
-        hasMediaAttachment: true,
-        imageMessage
-      }),
-      nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.fromObject({
-        buttons: [{
-          name: "cta_url",
-          buttonParamsJson: JSON.stringify({
-            display_text: "🔗 فتح في Pinterest",
-            url: imageUrl
-          })
-        }]
-      })
-    });
+  // إرسال الصور واحدة واحدة: الكاروسيل كان يفشل بـ bad-request فيسقط إلى
+  // نص فقط، فلا تصل أي صورة.
+  let sent = 0;
+  for (const imageUrl of images.slice(0, 5)) {
+    try {
+      await conn.sendMessage(
+        m.chat,
+        { image: { url: imageUrl }, caption: `🔎 *${displayName}* - 📸 ${++sent}\n🔗 ${imageUrl}` },
+        { quoted: m }
+      );
+    } catch (e) {
+      console.error(`⚠️ فشل إرسال صورة: ${e.message}`);
+    }
   }
 
-  const finalMessage = generateWAMessageFromContent(m.chat, {
-    viewOnceMessage: {
-      message: {
-        interactiveMessage: proto.Message.InteractiveMessage.fromObject({
-          body: proto.Message.InteractiveMessage.Body.create({
-            text: "> 💫 تم العثور على الصور بنجاح! استمتع بالعرض."
-          }),
-          carouselMessage: proto.Message.InteractiveMessage.CarouselMessage.fromObject({
-            cards: imagesList
-          })
-        })
-      }
-    }
-  }, { quoted: m });
-
-  await m.react("✅"); // بعد العملية
-  await conn.relayMessage(m.chat, finalMessage.message, { messageId: finalMessage.key.id });
+  if (!sent) {
+    await m.react("❌");
+    return m.reply(`❌ الصور موجودة لكن فشل إرسالها، جرّب مرة أخرى.`);
+  }
+  await m.react("✅");
 }
 
 // 📝 الهاندر لكل شخصية عربية
-let handler = async (m, { command, conn }) => {
-  const displayName = command;
-  const englishName = charactersMap[displayName];
+let handler = async (m, { command, args, conn, usedPrefix }) => {
+  // `.صور <اسم>` أو أمر مباشر باسم الشخصية
+  const displayName = command === "صور" ? String(args[0] || "").trim() : command;
+
+  if (!displayName) {
+    return m.reply(
+      `🖼️ *اختر شخصية:*\n${Object.keys(charactersMap).join(" • ")}\n\n📘 مثال: ${usedPrefix}صور غوجو`
+    );
+  }
+
+  const englishName =
+    charactersMap[displayName] ||
+    (Object.values(charactersMap).includes(displayName) ? displayName : null);
+
   if (!englishName) {
-    return m.reply(`❌ لم أجد اسم "${displayName}" في قائمة الشخصيات!`);
+    return m.reply(`❌ ما لقيتش "${displayName}".\n\nالشخصيات: ${Object.keys(charactersMap).join(" • ")}`);
   }
   await searchCharacter(m, conn, englishName, displayName);
 };
 
 // ✅ حط كل أسماء الشخصيات العربية كأوامر
-handler.command = Object.keys(charactersMap);
+handler.command = ["صور", ...Object.keys(charactersMap)];
 handler.help = Object.keys(charactersMap);
 handler.tags = ['anime'];
 handler.register = true;
