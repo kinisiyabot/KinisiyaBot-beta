@@ -2,7 +2,16 @@
 // • Channel : https://whatsapp.com/channel/0029Vb80wch30LKFioKenc2V
 // • youtub channel : https://www.youtube.com/@yekay6
 // • teiligram Channel : https://t.me/yertchi_kunusua
-import axios from 'axios'
+import { downloadYoutube } from '../lib/youtube.js'
+
+const AUDIO_FORMAT = {
+  'ytmp3-128': { ext: 'mp3', bitrate: '128K' },
+  'ytmp3-320': { ext: 'mp3', bitrate: '320K' },
+  'ytflac': { ext: 'flac' },
+  'ytwav': { ext: 'wav' },
+  'ytwebm': { ext: 'webm' },
+  'ytogg': { ext: 'ogg' }
+}
 
 const handler = async (m, { conn, args, command }) => {
   if (!args[0]) return m.reply(`❗ *الاستخدام الصحيح:*\n- *${command} <رابط يوتيوب>*\n\n📥 *أوامر الصوت:*\n- ytmp3-128 (MP3 128kbps)\n- ytmp3-320 (MP3 320kbps)\n- ytflac (FLAC)\n- ytwav (WAV)\n- ytwebm (WebM)\n- ytogg (OGG)\n\n📹 *أوامر الفيديو:*\n- yt144 (144p)\n- yt240 (240p)\n- yt360 (360p)\n- yt480 (480p)\n- yt720 (720p)\n- yt1080 (1080p)\n- yt1440 (1440p)\n- yt4k (4K)`)
@@ -92,27 +101,26 @@ const handler = async (m, { conn, args, command }) => {
   try {
     await conn.sendMessage(m.chat, { react: { text: "⏳", key: m.key } })
 
-    const { data } = await axios.get(`${global.API_BASE}/api/v1/download/YTDL`, {
-      params: { url, type, quality }
+    // التحميل محلي عبر yt-dlp: خدمة YTDL كانت ترجع «فشلت جميع المصادر» دائماً.
+    const media = await downloadYoutube(url, {
+      type,
+      quality: type === 'audio' ? AUDIO_FORMAT[command]?.ext || 'mp3' : quality,
+      bitrate: AUDIO_FORMAT[command]?.bitrate
     })
-
-    if (!data.status || !data.data?.url)
-      return m.reply(`❌ تعذر الحصول على رابط التحميل.`)
-
-    const { title, url: downloadUrl, source } = data.data
 
     if (type === 'audio') {
       await conn.sendMessage(m.chat, {
-        audio: { url: downloadUrl },
-        mimetype: 'audio/mpeg',
-        fileName: `${title}.mp3`
+        audio: media.buffer,
+        mimetype: media.mimetype,
+        fileName: `${media.title}.${media.ext}`
       }, { quoted: m })
-      
-      await m.reply(`✅ *تم التحميل!*\n🎵 *العنوان:* ${title}\n🎧 *الجودة:* ${qualityLabel}\n📡 *المصدر:* ${source}`)
+
+      await m.reply(`✅ *تم التحميل!*\n🎵 *العنوان:* ${media.title}\n🎧 *الجودة:* ${qualityLabel}`)
     } else {
       await conn.sendMessage(m.chat, {
-        video: { url: downloadUrl },
-        caption: `✅ *تم التحميل!*\n🎬 *العنوان:* ${title}\n📹 *الجودة:* ${qualityLabel}\n📡 *المصدر:* ${source}`
+        video: media.buffer,
+        mimetype: media.mimetype,
+        caption: `✅ *تم التحميل!*\n🎬 *العنوان:* ${media.title}\n📹 *الجودة:* ${qualityLabel}`
       }, { quoted: m })
     }
 
