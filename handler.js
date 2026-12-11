@@ -221,7 +221,10 @@ export async function handler(chatUpdate) {
       }, time)
     }
 
-    if (m.isBaileys) return
+    // رسائل البوت نفسها كتتجاهل، ولكن الأوامر اللي كتكتبها من رقم البوت
+    // (شات مع النفس) خاصها تخدم: كنميزوها بالبادئة.
+    const selfCommand = !!m.fromMe && typeof m.text === 'string' && /^[\/#!.]/.test(m.text.trim())
+    if (m.isBaileys && !selfCommand) return
     m.exp += Math.ceil(Math.random() * 10)
 
     // ⭐⭐⭐⭐⭐ Auto Reaction Feature on Bot Mention ⭐⭐⭐⭐⭐
