@@ -56,6 +56,20 @@ if (!fs.existsSync(TMP_DIR)) {
   try { fs.mkdirSync(TMP_DIR, { recursive: true }); } catch (e) { /* ignore */ }
 }
 
+
+// بديل محلي عندما تفشل خدمة elevenlabs: Google Translate TTS.
+async function googleTts(text) {
+  const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encodeURIComponent(text)}&tl=ar&client=tw-ob`;
+  const res = await fetch(url, {
+    headers: { "User-Agent": "Mozilla/5.0", Referer: "https://translate.google.com/" },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (!buf.length) throw new Error("TTS returned no audio");
+  return buf;
+}
+
 // 🎤 المعالج الرئيسي
 const handler = async (m, { conn, text, command, usedPrefix }) => {
   const voiceObj = voices.find(v => v.arName === command);
@@ -84,7 +98,7 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
 
     // Dark API
     const apiUrl = `${global.API_BASE}/api/v1/ai/AI-elevenlabs?voice=${encodeURIComponent(voiceName)}&text=${encodeURIComponent(text)}`;
-    const response = await fetch(apiUrl, { timeout: 60000 });
+    const response = await fetch(apiUrl, { signal: AbortSignal.timeout(20000) });
 
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
@@ -132,8 +146,16 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
       }
     }
   } catch (error) {
-    console.error('elevenlab-tts error:', error);
-    try { await m.reply(`⚠️ فشل توليد أو إرسال الصوت.\n\n*الخطأ:* ${error.message}`); } catch(_) {}
+    console.error('elevenlab-tts error:', error.message);
+    // الخدمة الخارجية ترجع 404 حالياً؛ الصوت يبقى شغال عبر Google TTS.
+    try {
+      const audio = await googleTts(text);
+      await conn.sendMessage(m.chat, { audio, mimetype: 'audio/mpeg', ptt: true }, { quoted: m });
+      return;
+    } catch (fallbackError) {
+      console.error('tts fallback error:', fallbackError.message);
+      try { await m.reply('⚠️ فشل توليد الصوت، جرّب مرة أخرى.'); } catch(_) {}
+    }
   } finally {
     // تنظيف الملف المؤقت لو اتعمل
     try { if (fs.existsSync(filePath)) fs.unlinkSync(filePath); } catch (_) {}
