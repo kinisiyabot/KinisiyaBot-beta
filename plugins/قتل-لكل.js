@@ -79,7 +79,7 @@ const handler = async (m, { conn }) => {
 
     // جلب بيانات الجروب
     const groupMetadata = await conn.groupMetadata(m.chat);
-    const participants = groupMetadata.participants.map(p => p.id || p.jid);
+    const participants = (groupMetadata?.participants || []).map(p => p.id || p.jid);
 
     // 👥 منشن جماعي + رسالة
     if (zarfData.messages?.mention) {

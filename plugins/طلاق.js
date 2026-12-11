@@ -4,6 +4,8 @@ import fetch from 'node-fetch';
 let toM = a => '@' + a.split('@')[0];
 
 async function handler(m, { conn, groupMetadata }) {
+    if (!m.isGroup || !groupMetadata?.participants?.length)
+        return m.reply('⚠️ هذا الأمر يشتغل فقط داخل مجموعة.')
     // مش هنخصم أي حاجة من جواهر أو فلوس هنا، الموضوع هزار وبس!
 
     // نبدأ بقرعة طريفة عشان نحدد الضحية

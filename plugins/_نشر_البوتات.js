@@ -3,7 +3,7 @@ let handler = async (m, { conn, usedPrefix, text }) => {
 
   let users = [
     ...new Set(
-      global.conns
+      (global.conns || [])
         .filter(c => c.user && c.state !== 'close')
         .map(c => c.user.jid)
     )

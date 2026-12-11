@@ -3,21 +3,7 @@ import { xpRange } from '../lib/levelling.js'
 import os from 'os'
 import fs from 'fs'
 
-// *************** تم إضافة تعريف الدالة المفقودة global.loading ***************
-global.loading = async (m, conn, isDone = false) => {
-    // يمكنك تعديل هذا السلوك حسب ما تراه مناسباً
-    if (!isDone) {
-        await conn.sendMessage(m.chat, { react: { text: '🔄', key: m.key } }); // رد فعل عند البدء
-    } else {
-        await conn.sendMessage(m.chat, { react: { text: '✅', key: m.key } }); // رد فعل عند الانتهاء
-    }
-}
-// *************** تم إضافة تعريف متغير التكوين الافتراضي (config) ***************
-// هذا ضروري لأن الكود يستخدم global.config.author و global.config.watermark
-global.config = global.config || { 
-    author: '172048387182781', 
-    watermark: '©2026 𝐊𝐈𝐍𝐈𝐒𝐈𝐘𝐀 𝐁𝐎𝐓 𝐕1' 
-};
+
 // *************** نهاية الإضافات الضرورية ***************
 
 // تعريف القائمة الافتراضية

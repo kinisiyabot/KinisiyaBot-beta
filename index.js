@@ -3,6 +3,7 @@
 
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1';
 import './config.js';
+import './lib/globals.js';
 import cfonts from 'cfonts';
 import { createRequire } from 'module';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -469,13 +470,28 @@ function unloadPlugin(filename) {
 // ألا يمنع تحميل بقية البلوجنات أبداً.
 const PLUGIN_LOAD_TIMEOUT = DEFAULT_PLUGIN_TIMEOUT;
 
+// بلوجنات تُعرّف globals يستخدمها غيرها (مثل global.lenguajeGB في
+// _content.js) — تُحمَّل أولاً وبالتسلسل، وإلا اعتمد نجاح البلوجنات الأخرى
+// على ترتيب التحميل المتوازي ورمت ReferenceError عشوائياً.
+const PRIORITY_PLUGINS = ['_content.js'];
+
 async function filesInit() {
     const files = readdirSync(pluginFolder).filter(pluginFilter);
+    const priority = files.filter((f) => PRIORITY_PLUGINS.includes(f));
+    const rest = files.filter((f) => !PRIORITY_PLUGINS.includes(f));
+    for (const filename of priority) {
+        const { ok, module } = await loadPlugin(join(pluginFolder, filename), {
+            name: filename,
+            timeoutMs: PLUGIN_LOAD_TIMEOUT,
+        });
+        if (!ok) unloadPlugin(filename);
+        else Object.assign(global.plugins, resolvePluginExports(module, filename));
+    }
     // حمّل كل البلوجنات بالتوازي، وكل بلوجن مستقل عن الآخر: فشل أو تعليق
     // بلوجن واحد لا يُسقط ولا يوقف البقية (لا await تسلسلي بين الدفعات).
     // loadPlugin لا يرمي أبداً: يُرجع { ok, module } أو { ok:false, error }،
     // ويطبع اسم البلوجن الفاشل في console.error (يلتقطه نظام التصحيح الذاتي).
-    await Promise.all(files.map(async (filename) => {
+    await Promise.all(rest.map(async (filename) => {
         const { ok, module } = await loadPlugin(join(pluginFolder, filename), {
             name: filename,
             timeoutMs: PLUGIN_LOAD_TIMEOUT,

@@ -3,7 +3,7 @@
 // تابع قناة 𝐊𝐈𝐍𝐈𝐒𝐈𝐘𝐀 𝐁𝐎𝐓 في واتساب: https://whatsapp.com/channel/0029Vb80wch30LKFioKenc2V
 
 import axios from 'axios';
-import { createSticker, StickerTypes } from 'wa-sticker-formatter';
+import { sticker } from '../lib/sticker.js';
 
 let handler = async (m, { conn, usedPrefix, command, text }) => {
   if (!text) return m.reply(`⚠️ أرسل الكلمة التي تريد البحث عنها وعدد الملصقات.\n\nمثال:\n*${usedPrefix + command} أنمي 5*\n*${usedPrefix + command} غون 3*`);
@@ -50,16 +50,10 @@ let handler = async (m, { conn, usedPrefix, command, text }) => {
 
       const buffer = Buffer.from(response.data);
 
-      const sticker = await createSticker(buffer, {
-        type: StickerTypes.CROPPED,
-        pack: "Pinterest Pack",
-        author: "𝐊𝐈𝐍𝐈𝐒𝐈𝐘𝐀 𝐁𝐎𝐓",
-        quality: 70,
-        keepScale: true,
-        crop: true
-      });
-
-      const stickerBuffer = await sticker.toBuffer();
+      const stickerBuffer = await sticker(buffer, null, 'Pinterest Pack', '𝐊𝐈𝐍𝐈𝐒𝐈𝐘𝐀 𝐁𝐎𝐓');
+      if (!Buffer.isBuffer(stickerBuffer) || !stickerBuffer.length) {
+        throw new Error('فشل تحويل الصورة إلى ملصق');
+      }
 
       await conn.sendMessage(m.chat, { sticker: stickerBuffer }, { quoted: m });
       successCount++;
