@@ -36,6 +36,8 @@ function replyMsg(message) {
     key: { id: 'A' },
     isGroup: false,
     message,
+    replies: [],
+    reply(text) { this.replies.push(text); return Promise.resolve() },
   }
 }
 
@@ -75,7 +77,7 @@ test('a plain (top-level) reply still works', async () => {
   assert.equal(emitted.length, 1)
 })
 
-test('a wrapped reply for an unregistered command is ignored', async () => {
+test('a wrapped reply for an unregistered command is answered, not dropped', async () => {
   const { ctx, emitted } = makeCtx()
   const mod = await loadTemplateResponse()
   const m = replyMsg(
@@ -87,6 +89,7 @@ test('a wrapped reply for an unregistered command is ignored', async () => {
   )
   await mod.all.call(ctx, m, {})
   assert.equal(emitted.length, 0)
+  assert.equal(m.replies.length, 1)
 })
 
 test('the proto shape of a wrapped response is readable end to end', () => {
