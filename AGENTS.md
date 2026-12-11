@@ -326,3 +326,9 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
 - **منظّف `tmp/` يحذف القديم فقط**: الحذف الكامل كل 30 ثانية كان يمسح ملفات
   الملصقات/الصوت أثناء تحويلها (ENOENT → unhandled rejection → تنبيه
   التصحيح الذاتي). الآن يُحذف ما تجاوز عمره 10 دقائق، كل 60 ثانية.
+
+- **Voice notes must be ogg/opus**: WhatsApp shows «حدث خطأ أثناء التشغيل» for a
+  `ptt: true` message whose payload is mp3. `lib/audio.js` (`toVoiceNote`,
+  `sendVoiceNote`) converts with ffmpeg (`-c:a libopus -b:a 32k -ar 48000 -ac 1`)
+  and falls back to `ptt: false` when conversion fails. `tests/voice-note.test.js`
+  fails if any plugin sends `audio/mpeg` together with `ptt: true`.
