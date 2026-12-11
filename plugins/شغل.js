@@ -1,5 +1,6 @@
 import yts from "yt-search";
 import { prepareWAMessageMedia, generateWAMessageFromContent, proto } from "@whiskeysockets/baileys";
+import { wrapInteractiveMessage } from '../lib/interactive.js';
 
 let handler = async (m, { conn, text }) => {
   if (!text) return conn.sendMessage(
@@ -79,7 +80,7 @@ let handler = async (m, { conn, text }) => {
 
   // إرسال الرسالة التفاعلية
   const interactiveMessage = proto.Message.InteractiveMessage.fromObject(nativeFlowPayload);
-  const msgToSend = generateWAMessageFromContent(m.chat, { interactiveMessage }, { userJid: m.sender });
+  const msgToSend = generateWAMessageFromContent(m.chat, wrapInteractiveMessage(interactiveMessage), { userJid: m.sender });
   await conn.relayMessage(m.chat, msgToSend.message, { messageId: msgToSend.key.id });
 };
 

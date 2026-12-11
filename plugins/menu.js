@@ -1,8 +1,11 @@
 import { prepareWAMessageMedia, generateWAMessageFromContent, proto } from '@whiskeysockets/baileys'
 import { performance } from 'perf_hooks'
 import { DEFAULT_LANG, LANGUAGES, categoryTitle, categoryIds, normalizeLang, t } from '../lib/i18n.js'
+import { wrapInteractiveMessage } from '../lib/interactive.js'
 
 const MENU_COMMANDS = ['menu', 'مينيو', 'القائمة', 'مهام', 'اوامر']
+// أمر مستقل لإعادة فتح اختيار اللغة في أي وقت.
+const LANG_COMMANDS_ONLY = ['لغة', 'اللغة', 'language']
 // الأمر المطابق لكل لغة (زر اللغة يعيد الإرسال كأمر نصي)
 const LANG_COMMANDS = { ar: 'menu_ar', en: 'menu_en', es: 'menu_es' }
 
@@ -69,7 +72,9 @@ function buildMenuText(lang, { mentionId, role, level }) {
 async function sendInteractive(conn, m, chat, payload) {
   const interactiveMessage = proto.Message.InteractiveMessage.fromObject(payload)
   const fkontak = await makeFkontak()
-  const msg = generateWAMessageFromContent(chat, { interactiveMessage }, {
+  // بدون غلاف viewOnceMessage + messageContextInfo الداخلي يوصل الكارت
+  // بلا أزرار، فيبقى المستخدم ما كيشوفش خيارات اللغة.
+  const msg = generateWAMessageFromContent(chat, wrapInteractiveMessage(interactiveMessage), {
     userJid: conn.user.jid,
     quoted: fkontak || m
   })
@@ -105,7 +110,8 @@ async function sendLanguageChooser(conn, m, chat) {
 let handler = async (m, { conn, usedPrefix: _p, command }) => {
   try {
     const user = global.db?.data?.users?.[m.sender] || {}
-    const lang = resolveLang(m, user, command)
+    const wantsLanguagePicker = LANG_COMMANDS_ONLY.includes(command)
+    const lang = wantsLanguagePicker ? null : resolveLang(m, user, command)
 
     await conn.sendMessage(m.chat, { react: { text: '🩸', key: m.key } })
 
@@ -241,6 +247,6 @@ async function makeFkontak() {
 
 handler.help = ['menu', 'مينيو', 'القائمة']
 handler.tags = ['main']
-handler.command = [...MENU_COMMANDS, ...Object.values(LANG_COMMANDS)]
+handler.command = [...MENU_COMMANDS, ...Object.values(LANG_COMMANDS), ...LANG_COMMANDS_ONLY]
 
 export default handler
