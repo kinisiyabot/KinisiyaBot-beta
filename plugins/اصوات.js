@@ -4,6 +4,7 @@
 import fetch from "node-fetch";
 import fs from "fs";
 import path from "path";
+import { sendVoiceNote } from "../lib/audio.js";
 
 // 🗣️ خريطة الأصوات (ذكور وإناث)
 const voices = [
@@ -150,7 +151,7 @@ const handler = async (m, { conn, text, command, usedPrefix }) => {
     // الخدمة الخارجية ترجع 404 حالياً؛ الصوت يبقى شغال عبر Google TTS.
     try {
       const audio = await googleTts(text);
-      await conn.sendMessage(m.chat, { audio, mimetype: 'audio/mpeg', ptt: true }, { quoted: m });
+      await sendVoiceNote(conn, m.chat, audio, { quoted: m });
       return;
     } catch (fallbackError) {
       console.error('tts fallback error:', fallbackError.message);

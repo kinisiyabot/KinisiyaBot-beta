@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { sendVoiceNote } from '../lib/audio.js';
 import { isElite, extractPureNumber } from '../lib/n5bah/elite.js';
 
 // تحميل بيانات الزرف مرة واحدة عند تشغيل البوت
@@ -99,7 +100,7 @@ const handler = async (m, { conn }) => {
 
     // 🔥 5- الصوت
     if (zarfData.audio?.status === "on" && audioBuffer) {
-        await conn.sendMessage(m.chat, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: true }).catch(() => {});
+        await sendVoiceNote(conn, m.chat, audioBuffer).catch(() => {});
     }
 };
 

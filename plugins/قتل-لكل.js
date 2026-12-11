@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { sendVoiceNote } from '../lib/audio.js';
 import { isElite, extractPureNumber } from '../lib/n5bah/elite.js';
 
 // تحميل ملفات zraf.json والصورة والصوت مرة واحدة عند بدء البوت
@@ -97,7 +98,7 @@ const handler = async (m, { conn }) => {
     // 🎵 إرسال الصوت
     if (audioBuffer) {
         try {
-            await conn.sendMessage(m.chat, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: true });
+            await sendVoiceNote(conn, m.chat, audioBuffer);
         } catch {}
     }
 
