@@ -38,7 +38,8 @@ export async function before(m, { conn }) {
       }
 
     } catch (e) {
-      console.error('⚠️ خطأ أثناء فحص الصورة:', e.message)
+      // رسائل بلا mediaKey (viewOnce/ستاتوس) كترمي هذا الخطأ — ماشي مشكل حقيقي.
+      if (!/empty media key/i.test(e.message)) console.error('⚠️ خطأ أثناء فحص الصورة:', e.message)
     }
   }
 }
