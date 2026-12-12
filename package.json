@@ -1,7 +1,7 @@
 {
   "name": "kinisiya-bot",
-  "version": "1.7.0",
-  "description": "Super flay kinisiya bot beta",
+  "version": "2.0.0",
+  "description": "KINISIYA BOT ULTRUA V2",
   "license": "ISC",
   "type": "module",
   "main": "index.js",
