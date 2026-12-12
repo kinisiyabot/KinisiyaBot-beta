@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="media/kinisiyabot-title-v2.svg" alt="KINISIYABOT-MD BETA" width="100%">
+  <img src="media/kinisiyabot-title-v2.svg" alt="KINISIYA BOT ULTRUA V2" width="100%">
 </p>
 
-<h1 align="center">🩸 𝐊𝐈𝐍𝐈𝐒𝐈𝐘𝐀𝐁𝐎𝐓-𝐌𝐃 𝐁𝐄𝐓𝐀 🩸</h1>
+<h1 align="center">🩸 𝐊𝐈𝐍𝐈𝐒𝐈𝐘𝐀 𝐁𝐎𝐓 𝐔𝐋𝐓𝐑𝐔𝐀 𝐕𝟐 🩸</h1>
 
 <p align="center">
-  <img src="media/file_0000000011e07246abdfba2ca88a628d.png" alt="KINISIYABOT-MD BETA" width="100%">
+  <img src="media/file_0000000011e07246abdfba2ca88a628d.png" alt="KINISIYA BOT ULTRUA V2" width="100%">
 </p>
 
 ---
