@@ -169,6 +169,10 @@ let handler = async (m, { conn, usedPrefix: _p, command }) => {
             buttonParamsJson: JSON.stringify({ display_text: t(lang, 'buy'), id: '.شرا' })
           },
           {
+            name: 'quick_reply',
+            buttonParamsJson: JSON.stringify({ display_text: t(lang, 'rate'), id: '.تقييم' })
+          },
+          {
             name: 'cta_url',
             buttonParamsJson: JSON.stringify({ display_text: t(lang, 'channel'), url: channel, merchant_url: channel })
           },
