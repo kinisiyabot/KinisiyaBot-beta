@@ -1,4 +1,5 @@
 import * as pkg from '@whiskeysockets/baileys';
+import { searchImages } from '../lib/images.js';
 const { proto, generateWAMessageFromContent, generateWAMessageContent } = pkg;
 
 const handler = async (m, { conn, args, usedPrefix, command }) => {
@@ -53,6 +54,19 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
         }
 
         if (!Array.isArray(videos) || videos.length === 0) {
+            // كل مصادر فيديو تيك توك طايحة: كنعوّضو بصور إيديت بدل ما نطيحو بخطأ.
+            const images = await searchImages(`${characterName} edit`, 6).catch(() => []);
+            if (images.length) {
+                await conn.reply(
+                    m.chat,
+                    `⚠️ بحث فيديوهات تيك توك معطّل دابا، هادو صور إيديت لـ *${characterName}*:`,
+                    m
+                );
+                for (const url of images) {
+                    await conn.sendMessage(m.chat, { image: { url } }, { quoted: m }).catch(() => {});
+                }
+                return;
+            }
             return conn.reply(
                 m.chat,
                 `❌ لم يتم العثور على نتائج لـ "${searchText}"، حاول مرة أخرى.`,
