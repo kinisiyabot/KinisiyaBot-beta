@@ -6,6 +6,7 @@
 import axios from 'axios';
 import { sticker } from '../lib/sticker.js';
 import { toVoiceNote, trimVideo } from '../lib/audio.js';
+import { fetchTiktok, isTiktokUrl, searchTiktok } from '../lib/tiktok.js';
 
 const MAX_SECONDS = 6;
 
@@ -20,15 +21,21 @@ async function downloadBuffer(url) {
 }
 
 async function searchVideos(query, want) {
-  const res = await axios.get(`${global.API_BASE}/api/v1/search/tiktok`, {
-    params: { text: query },
-    timeout: 20000,
-  });
-  const videos = res.data?.videos || [];
   const urls = [];
-  for (const v of videos) {
-    const url = v?.play || v?.url;
-    if (url && !urls.includes(url)) urls.push(url);
+  try {
+    const res = await axios.get(`${global.API_BASE}/api/v1/search/tiktok`, {
+      params: { text: query },
+      timeout: 20000,
+    });
+    for (const v of res.data?.videos || []) {
+      const url = v?.play || v?.url;
+      if (url && !urls.includes(url)) urls.push(url);
+      if (urls.length >= want) return urls;
+    }
+  } catch { /* المصدر الأول طايح */ }
+
+  for (const url of await searchTiktok(query, want)) {
+    if (!urls.includes(url)) urls.push(url);
     if (urls.length >= want) break;
   }
   return urls;
@@ -97,6 +104,21 @@ const handler = async (m, { conn, usedPrefix, command, text }) => {
   }
 
   await m.react('⌛');
+
+  // رابط تيك توك مباشرة: نحمّلو من tikwm بلا بحث.
+  if (isTiktokUrl(query)) {
+    try {
+      const info = await fetchTiktok(query);
+      const buffer = await downloadBuffer(info.video);
+      const sent = await sendPair(m, conn, buffer);
+      await m.react(sent ? '✅' : '❌');
+      if (!sent) return m.reply('❌ فشل التحويل، جرّب فيديو أقصر.');
+      return conn.reply(m.chat, `✅ *تم!*\n🎬 ملصق متحرك + 🔊 الصوت\n📌 ${info.title}`, m);
+    } catch (e) {
+      await m.react('❌');
+      return m.reply(`❌ ما قدرتش نحمّل الرابط: ${e.message}`);
+    }
+  }
 
   // الرد على فيديو: واحد فقط.
   if (!query) {

@@ -1,5 +1,6 @@
 import * as pkg from '@whiskeysockets/baileys';
 import { searchImages } from '../lib/images.js';
+import { fetchTiktok, isTiktokUrl, tiktokCaption } from '../lib/tiktok.js';
 const { proto, generateWAMessageFromContent, generateWAMessageContent } = pkg;
 
 const handler = async (m, { conn, args, usedPrefix, command }) => {
@@ -13,6 +14,15 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
         }
 
         const characterName = args.join(' ');
+
+        // رابط تيك توك: نحمّلو الفيديو الحقيقي من tikwm.
+        if (isTiktokUrl(characterName)) {
+            await conn.reply(m.chat, '⏳ جاري تحميل الإيديت ...', m);
+            const info = await fetchTiktok(characterName);
+            if (!info.video) throw new Error('ما لقيتش رابط الفيديو');
+            await conn.sendMessage(m.chat, { video: { url: info.video }, caption: tiktokCaption(info) }, { quoted: m });
+            return;
+        }
         const searchText = `Best Edit for ${characterName} 4K`;
 
         await conn.reply(m.chat, `🔎 البحث الجاهز:\n${searchText}`, m);
