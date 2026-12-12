@@ -114,6 +114,20 @@ const pollinations = {
   }
 };
 
+import { openRouterEnabled, askOpenRouter } from '../lib/ai/openrouter.js';
+
+// OpenRouter إلا كان المفتاح مضبوط، وإلا Pollinations المجاني.
+async function askAi(model, question) {
+  if (openRouterEnabled()) {
+    try {
+      return await askOpenRouter(question);
+    } catch (e) {
+      console.error('OpenRouter فشل، كنرجع لـ Pollinations:', e.message);
+    }
+  }
+  return chatWithPollinations(model, question);
+}
+
 async function chatWithPollinations(model, question) {
   try {
     const res = await axios.get(`${pollinations.api.chat}/${encodeURIComponent(question)}`, {
@@ -153,7 +167,7 @@ const handler = async (m, { conn, usedPrefix, command, text }) => {
       text: `⏳ جاري معالجة سؤالك باستخدام *${model.description}*...`
     }, { quoted: m });
 
-    const answer = await chatWithPollinations(model.name, text);
+    const answer = await askAi(model.name, text);
 
     const modelImages = {
       gpt: 'https://files.catbox.moe/6g1s0u.jpg',
