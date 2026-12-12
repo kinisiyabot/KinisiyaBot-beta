@@ -1,97 +1,60 @@
-import { prepareWAMessageMedia, generateWAMessageFromContent, getDevice } from '@whiskeysockets/baileys';
+import { sendButtons, quickReply } from '../lib/buttons.js';
 import { readInteractiveReply } from '../lib/interactive.js';
 
-const handler = async (message, { conn, text, usedPrefix }) => { 
-    const deviceType = await getDevice(message.key.id);
+const DEVELOPER = '212693863911@s.whatsapp.net';
 
-    if (deviceType !== "desktop" && deviceType !== "web") {
-        const mediaMessage = await prepareWAMessageMedia({
-            image: { url: "https://i.postimg.cc/13nH9HwR" }
-        }, { upload: conn.waUploadToServer });
+const FEEDBACK = {
+    1: '*❒═[تقييم بنجمة واحدة]═❒*\n\n*❒ أوووه يا حب، تقييم نجمة بس؟ قولنا إيه اللي مضايقك ونحسنه! 🙁*',
+    2: '*❒═[تقييم بنجمتين]═❒*\n\n*❒ مش بطال بس نقدر نعمل أحسن من كده، قول لنا نغير إيه! 😅*',
+    3: '*❒═[تقييم بثلاث نجوم]═❒*\n\n*❒ تقييم لطيف، مبسوط إنك معانا، بس عايزين نوصل للكمال يا حب 🌟*',
+    4: '*❒═[تقييم بأربع نجوم]═❒*\n\n*❒ تقييم جامد يا نجم! بنوعدك دايمًا نبقى على مستوى توقعاتك 💪*',
+    5: '*❒═[تقييم بخمس نجوم]═❒*\n\n*❒ الله عليك يا أسطورة! شكراً على دعمك، انت كده بتخلينا نطير من الفرحة! 🚀❤️*',
+};
 
-        const interactiveContent = {
-            body: { text: '' },
-            footer: { text: "يمكنك إستخدامه عبر الاختيار من الاسفل\n*─[༄𝐈𝐌 𝐘𝐄𝐑𝐈𝐓𝐂𝐇𝐈༆]*🌟✨" },
-            header: {
-                title: "مرحبا يا حب 👋 أتمنى أنك بخير ♥️\nالان يمكنك تقييم البوت لكي يتحسن اكثر",
-                subtitle: "خـلــيك صـــادق فــي تــقــيــمـك يا حب ❤️🥹\n\n\n\n.",
-                hasMediaAttachment: true,
-                imageMessage: mediaMessage.imageMessage
+async function sendRatingMenu(m, conn) {
+    return sendButtons(conn, m.chat, {
+        title: 'تقييم البوت',
+        text: 'مرحبا يا حب 👋 أتمنى أنك بخير ♥️\nالان يمكنك تقييم البوت لكي يتحسن اكثر',
+        footer: 'خـلــيك صـــادق فــي تــقــيــمـك يا حب ❤️🥹',
+        buttons: [1, 2, 3, 4, 5].map((n) => quickReply('⭐'.repeat(n), `rate_${n}`)),
+    }, m);
+}
+
+async function submitRating(m, conn, stars) {
+    const sender = String(m.sender || '').split('@')[0];
+
+    try {
+        await conn.sendMessage(
+            DEVELOPER,
+            {
+                text: `*❒═[تم استلام تقييم للبوت]═❒*\n\n*❒ التقييم: [ ${stars} نجوم ]*\n*❒ بواسطة: [ +${sender} ]*\n\n*❒ نأمل أن نكون عند حسن ظنك.*`,
             },
-            nativeFlowMessage: {
-                buttons: [
-                    { name: "quick_reply", buttonParamsJson: "{\"display_text\":\"⭐\",\"id\":\"rate_1\"}" },
-                    { name: "quick_reply", buttonParamsJson: "{\"display_text\":\"⭐⭐\",\"id\":\"rate_2\"}" },
-                    { name: "quick_reply", buttonParamsJson: "{\"display_text\":\"⭐⭐⭐\",\"id\":\"rate_3\"}" },
-                    { name: "quick_reply", buttonParamsJson: "{\"display_text\":\"⭐⭐⭐⭐\",\"id\":\"rate_4\"}" },
-                    { name: "quick_reply", buttonParamsJson: "{\"display_text\":\"⭐⭐⭐⭐⭐\",\"id\":\"rate_5\"}" }
-                ],
-                messageParamsJson: ''
-            }
-        };
-
-        let waMessage = generateWAMessageFromContent(message.chat, {
-            viewOnceMessage: { message: { interactiveMessage: interactiveContent } }
-        }, {
-            userJid: conn.user.jid,
-            quoted: message
-        });
-
-        await conn.relayMessage(message.chat, waMessage.message, { messageId: waMessage.key.id });
-    } else {
-        await conn.sendFile(message.chat, "JoAnimi•Error.jpg", message);
+            { quoted: m }
+        );
+    } catch (error) {
+        console.error('❌ فشل إرسال التقييم للمطور:', error.message);
     }
+
+    await m.reply(`${FEEDBACK[stars]}\n\n*رابط التواصل مع المطور:* wa.me/${DEVELOPER.split('@')[0]}`);
+}
+
+const handler = async (m, { conn, command }) => {
+    const hit = /^rate_([1-5])$/i.exec(String(command || ''));
+    if (hit) return submitRating(m, conn, Number(hit[1]));
+    return sendRatingMenu(m, conn);
 };
 
+// الضغط على النجمة كيوصل كردّ تفاعلي (ممكن ملفوف بـ viewOnce)، ماشي كأمر نصي.
 handler.before = async (m, { conn }) => {
-    // زر التقييم يصل كردّ تفاعلي داخل m.message (قد يكون ملفوفاً بـ
-    // viewOnceMessage). لا وجود لحقول m.type/m.response إطلاقاً، فكانت
-    // هذه المعالجة لا تعمل أبداً ولا يُرسل أي رد عند الضغط على النجمة.
     const reply = readInteractiveReply(m.message);
-    if (!reply) return false;
-
-    const buttonId = reply.id;
-    if (buttonId && buttonId.startsWith('rate_')) {
-            const stars = parseInt(buttonId.split('_')[1]);
-            const developerContact = '212693863911@s.whatsapp.net';
-            
-            let feedbackMessage = '';
-            switch (stars) {
-                case 1:
-                    feedbackMessage = '*❒═[تقييم بنجمة واحدة]═❒*\n\n*❒ أوووه يا حب، تقييم نجمة بس؟ قولنا إيه اللي مضايقك ونحسنه! 🙁*';
-                    break;
-                case 2:
-                    feedbackMessage = '*❒═[تقييم بنجمتين]═❒*\n\n*❒ مش بطال بس نقدر نعمل أحسن من كده، قول لنا نغير إيه! 😅*';
-                    break;
-                case 3:
-                    feedbackMessage = '*❒═[تقييم بثلاث نجوم]═❒*\n\n*❒ تقييم لطيف، مبسوط إنك معانا، بس عايزين نوصل للكمال يا حب 🌟*';
-                    break;
-                case 4:
-                    feedbackMessage = '*❒═[تقييم بأربع نجوم]═❒*\n\n*❒ تقييم جامد يا نجم! بنوعدك دايمًا نبقى على مستوى توقعاتك 💪*';
-                    break;
-                case 5:
-                    feedbackMessage = '*❒═[تقييم بخمس نجوم]═❒*\n\n*❒ الله عليك يا أسطورة! شكراً على دعمك، انت كده بتخلينا نطير من الفرحة! 🚀❤️*';
-                    break;
-                default:
-                    feedbackMessage = '*❒═[تقييم غير صالح]═❒*\n\n*❒ من فضلك اختار عدد النجوم من 1 لحد 5 يا حب 😅*';
-                    break;
-            }
-
-            let developerMessage = `*❒═[تم استلام تقييم للبوت]═❒*\n\n*❒ التقييم: [ ${stars} نجوم ]*\n*❒ بواسطة: [ +${m.sender.split('@')[0]} ]*\n\n*❒ نأمل أن نكون عند حسن ظنك.*`;
-
-            try {
-                await conn.sendMessage(developerContact, { text: developerMessage }, { quoted: m });
-            } catch (error) {
-                console.error("❌ فشل إرسال التقييم للمطور:", error);
-            }
-
-            await m.reply(feedbackMessage + `\n\n*رابط التواصل مع المطور:* wa.me/${developerContact.split('@')[0]}`);
-            return true;
-    }
-    return false;
+    const hit = /^rate_([1-5])$/i.exec(String(reply?.id || ''));
+    if (!hit) return false;
+    await submitRating(m, conn, Number(hit[1]));
+    return true;
 };
 
-handler.customPrefix = /^(تقيم|تقييم|قيم)$/i; 
-handler.command = new RegExp();
+handler.help = ['تقييم'];
+handler.tags = ['main'];
+handler.command = /^(تقييم|تقيم|قيم|rate_[1-5])$/i;
 
 export default handler;
