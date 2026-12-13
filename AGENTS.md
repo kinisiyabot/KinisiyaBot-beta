@@ -332,3 +332,13 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   `sendVoiceNote`) converts with ffmpeg (`-c:a libopus -b:a 32k -ar 48000 -ac 1`)
   and falls back to `ptt: false` when conversion fails. `tests/voice-note.test.js`
   fails if any plugin sends `audio/mpeg` together with `ptt: true`.
+
+- **Auto-update**: `plugins/تحديث-تلقائي.js` polls `lib/auto-update.js`'s
+  `latestCommit()` every 10 min (`UPDATE_CHECK_MS`), sends owners a two-button
+  prompt (نعم/لا via `quickReply`), applies with `applyUpdate()`
+  (`git fetch` + `reset --hard origin/main`, `npm install` only when
+  `dependencies` changed) and records state in `session/autoupdate.json`
+  (`applied` / `skipped`). "لا" pins that sha so it is not asked again.
+  `UPDATE_RESTART=1` opts into `process.exit(0)` after a successful update
+  (needs a supervisor to bring the bot back); otherwise the plugin watcher
+  reloads changed plugins and lib changes need a manual restart.
