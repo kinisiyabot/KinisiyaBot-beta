@@ -350,3 +350,11 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   يوقعش رد مزدوج. `plugins/_songs.js` هو اللي كيستدعيه 3 ثواني من بعد الإقلاع على
   `بلوجنات من بوتات تانية/بلوجنات من بوت سونغ` (أو `SONGS_DIR`/`EXTRA_PLUGIN_DIRS`).
   اللودر الأساسي بقا flat: `plugins/*.js` فقط. Tests: `tests/external-plugins.test.js`.
+
+- **مجموعة سونغ فيها 145 بلوجن إنجليزي** فـ `بلوجنات من بوتات تانية/بلوجنات من بوت سونغ/`
+  مقسّمين على `ai/ ai/aisex/ text/ dev/ math/ convert/ time/ health/ money/ fun/ games/ islamic/ util/`.
+  كلهم كيشاركو `lib/kit.js` (store JSON فـ `session/songs/`, rand/int/shuffle, usage, table, askAI).
+  ما كاين حتى واحد كيدير شبكة فـ import، و`askAI` كيرجع `NO_KEY` بلطف إلا ما كانش
+  `AI_API_KEY`. `tests/songs-plugins.test.js` كيتحقق من: 145 بلوجن، أسماء أوامر فريدة،
+  وتنفيذ حقيقي لـ 30 أمر (text/dev/math/convert/health/money/games/fun/islamic).
+  إلا زدت بلوجن جديد، زيدو للعدّاد فـ هاد التست.
