@@ -220,6 +220,13 @@ const connectionOptions = {
     version,
 };
 
+// حالة إعادة الاتصال: لازم تكون معرّفة قبل makeWASocket، لأن الـsocket
+// كيرمي connection.update (مثلاً فشل الإقران) قبل ما توصل السطور اللي
+// تحت، وكتطلع ReferenceError: Cannot access 'loggedOut' before initialization.
+let reconnectAttempts = 0;
+let reconnectTimer = null;
+let loggedOut = false;
+
 global.conn = makeWASocket(connectionOptions);
 // اربط حرس فك التشفير بمخزن المفاتيح الحيّ. مهم جداً: بدون ذلك يقتصر الحرس
 // على حذف ملف الجلسة من القرص، بينما Baileys يقرأ الجلسة التالفة من كاش
@@ -279,9 +286,6 @@ if (!opts['test']) {
 }
 
 // Manejador de actualizaciones de conexion
-let reconnectAttempts = 0;
-let reconnectTimer = null;
-let loggedOut = false;
 
 async function connectionUpdate(update) {
     const { connection, lastDisconnect, isNewLogin } = update;
