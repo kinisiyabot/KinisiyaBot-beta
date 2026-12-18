@@ -342,3 +342,11 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   `UPDATE_RESTART=1` opts into `process.exit(0)` after a successful update
   (needs a supervisor to bring the bot back); otherwise the plugin watcher
   reloads changed plugins and lib changes need a manual restart.
+
+- **بلوجنات بوتات أخرى (سونغ) ما كتتحملش من `plugins/`**: `lib/external-plugins.js`
+  كيقرا أي مجلد (recursive) وكيدير import لكل `.js`، وكيدمجهم فـ `global.plugins`
+  بـ prefix (`songs:ai/gpt.js`). كيتخطى الملفات اللي كترمي أو ما عندها handler
+  (الملفات الفاضية = "no handler")، وكيرفض أي أمر مسجل من قبل (duplicates) باش ما
+  يوقعش رد مزدوج. `plugins/_songs.js` هو اللي كيستدعيه 3 ثواني من بعد الإقلاع على
+  `بلوجنات من بوتات تانية/بلوجنات من بوت سونغ` (أو `SONGS_DIR`/`EXTRA_PLUGIN_DIRS`).
+  اللودر الأساسي بقا flat: `plugins/*.js` فقط. Tests: `tests/external-plugins.test.js`.
