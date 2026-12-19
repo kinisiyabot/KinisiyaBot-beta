@@ -4,7 +4,7 @@ import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
 
-export const DATA_DIR = path.join(process.cwd(), 'session', 'songs')
+export const DATA_DIR = process.env.SONGS_DATA_DIR || path.join(process.cwd(), 'session', 'songs')
 
 const ensureDir = () => fs.mkdirSync(DATA_DIR, { recursive: true })
 

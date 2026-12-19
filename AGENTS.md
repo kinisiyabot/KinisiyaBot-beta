@@ -358,3 +358,14 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   `AI_API_KEY`. `tests/songs-plugins.test.js` كيتحقق من: 145 بلوجن، أسماء أوامر فريدة،
   وتنفيذ حقيقي لـ 30 أمر (text/dev/math/convert/health/money/games/fun/islamic).
   إلا زدت بلوجن جديد، زيدو للعدّاد فـ هاد التست.
+
+- **شخصيات aisex (mabel) كتخزن المحادثة وكتحمي البرومبت**: `songs/lib/chatlog.js`
+  كيكتب كل رسالة فـ `session/songs/song-ai.json` تحت `mabel → p:<رقم>` (LID وPN
+  كيتوحدو عبر `lib/identity.js`)، كيحدّد 80 رسالة مخزّنة و14 فـ السياق، وكيوفر
+  `ensure/history/append/reset/sceneSent/stats`. `songs/lib/prompt-guard.js`
+  كيرفض محاولات استخراج البرومبت (`isPromptAttack`) وكيحيد أي تسريب للشخصية ولا
+  لمفتاح (`sk-or-v1-…`) عبر `safeReply`. `ai/aisex/mable.js` كيصيفط سيناريو
+  الافتتاح مرة وحدة (صورة + زرين `Generate image with AI` / `Generate video with AI`)
+  وكيستعمل `IMAGE_API_URL`/`VIDEO_API_URL` ولا `MABEL_IMAGE_URL` كـfallback.
+  المفتاح كيجي من env فقط (`AI_API_KEY`)، ما كاين حتى مفتاح فـ الكود.
+  Tests: `tests/songs-aisex.test.js`.
