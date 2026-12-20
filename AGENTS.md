@@ -377,3 +377,10 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   الأقسام الجديدة: `download/` (dlmp3 dlmp4 dlfile dlinfo عبر `lib/media.js` + yt-dlp
   المرفق) و`search/` (wikisearch dictsearch imgsearch newsearch) و`menu.js` (`.songs`
   كيعرض الأقسام من `global.plugins`). العدد الإجمالي دابا 164 أمر.
+
+- **مفتاح AI ديال aisex فـ بلاصة وحدة**: `songs/ai/aisex/config.js` فيه `AI_CONFIG`
+  (key/base/model = OpenRouter + `gryphe/mythomax-l2-13b`)، والـenv كيغلبو
+  (`AI_API_KEY`/`AI_API_BASE`/`AI_MODEL`). `lib/character.js` كيستعملو فـ `askAI`
+  وفـ التوليد، وكيزيدو فـ `safeReply` كـsecret باش ما يتسربش. المفتاح راه علني
+  (تفقنا عليه مع المالك) — إلا تبدل، بدلو غير فـ هاد الملف.
+  `askAI` ولات كتقبل `{ base, key }` باش كل مجموعة تقدر تستعمل مزود مختلف.

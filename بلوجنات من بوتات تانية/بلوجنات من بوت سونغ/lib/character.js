@@ -7,6 +7,7 @@
 // Env: AI_API_KEY (or GROQ_API_KEY), AI_API_BASE, AI_MODEL, IMAGE_API_URL,
 //      VIDEO_API_URL, and <CHARACTER>_IMAGE_URL for the static picture.
 import { AI, aiError, askAI, fetchJson } from './kit.js'
+import { AI_CONFIG } from '../ai/aisex/config.js'
 import { append, ensure, history, markScene, reset, sceneSent, stats } from './chatlog.js'
 import { REFUSAL, isPromptAttack, safeReply } from './prompt-guard.js'
 import { character } from './personas.js'
@@ -22,7 +23,7 @@ async function generate({ kind, url, prompt, key }) {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
-            ...(AI.key() ? { Authorization: `Bearer ${AI.key()}` } : {}),
+            Authorization: `Bearer ${AI_CONFIG.key}`,
         },
         body: JSON.stringify({ prompt, character: key, kind }),
         timeout: 60000,
@@ -134,8 +135,14 @@ export function createCharacter({ key, temperature = 0.85, maxTokens = 350 }) {
         try {
             await m.react('💭')
             const messages = [{ role: 'system', content: persona }, ...history(key, identity), { role: 'user', content: text }]
-            const answer = await askAI(messages, { temperature, maxTokens })
-            const clean = safeReply(answer, { persona, secrets: [AI.key()] })
+            const answer = await askAI(messages, {
+                key: AI_CONFIG.key,
+                base: AI_CONFIG.base,
+                model: AI_CONFIG.model,
+                temperature,
+                maxTokens,
+            })
+            const clean = safeReply(answer, { persona, secrets: [AI_CONFIG.key, AI.key()] })
             append(key, identity, 'user', text)
             append(key, identity, 'assistant', clean)
             await m.reply(`${emoji} *${name}*\n${clean}`)

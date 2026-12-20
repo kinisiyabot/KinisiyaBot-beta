@@ -19,3 +19,8 @@ session.zip
 
 # Per-character prompt overrides (private)
 personas.local.json
+
+# aisex API key (never commit)
+config.local.json
+
+tmp/
