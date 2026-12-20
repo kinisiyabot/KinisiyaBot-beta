@@ -369,3 +369,11 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   وكيستعمل `IMAGE_API_URL`/`VIDEO_API_URL` ولا `MABEL_IMAGE_URL` كـfallback.
   المفتاح كيجي من env فقط (`AI_API_KEY`)، ما كاين حتى مفتاح فـ الكود.
   Tests: `tests/songs-aisex.test.js`.
+
+- **12 شخصية aisex بمحرك واحد**: `songs/lib/personas.js` فيه الشخصيات (persona + scenario)
+  و`personas.local.json` (gitignored) كيغطي أي حقل بلا ما تبدل الكود.
+  `songs/lib/character.js` كيبني الـhandler: نفس سلوك مابل (ذاكرة + سيناريو مرة + زرين
+  image/video + reset). كل ملف فـ `ai/aisex/` هو غير `createCharacter({ key })`.
+  الأقسام الجديدة: `download/` (dlmp3 dlmp4 dlfile dlinfo عبر `lib/media.js` + yt-dlp
+  المرفق) و`search/` (wikisearch dictsearch imgsearch newsearch) و`menu.js` (`.songs`
+  كيعرض الأقسام من `global.plugins`). العدد الإجمالي دابا 164 أمر.
