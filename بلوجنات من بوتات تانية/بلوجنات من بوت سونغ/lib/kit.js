@@ -86,15 +86,16 @@ export const AI = {
     model: () => process.env.AI_MODEL || 'llama-3.3-70b-versatile',
 }
 
-export async function askAI(messages, { model, temperature = 0.7, maxTokens = 700 } = {}) {
-    if (!AI.key()) {
+export async function askAI(messages, { model, base, key, temperature = 0.7, maxTokens = 700 } = {}) {
+    const apiKey = key || AI.key()
+    if (!apiKey) {
         const error = new Error('AI_API_KEY is not set')
         error.code = 'NO_KEY'
         throw error
     }
-    const data = await fetchJson(`${AI.base()}/chat/completions`, {
+    const data = await fetchJson(`${base || AI.base()}/chat/completions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${AI.key()}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
         body: JSON.stringify({ model: model || AI.model(), messages, temperature, max_tokens: maxTokens }),
         timeout: 30000,
     })

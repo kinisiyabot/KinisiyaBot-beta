@@ -8,6 +8,10 @@ import { join } from 'node:path'
 process.env.SONGS_DATA_DIR = mkdtempSync(join(tmpdir(), 'song-ai-'))
 delete process.env.AI_API_KEY
 delete process.env.GROQ_API_KEY
+// Never reach the real provider from tests.
+globalThis.fetch = async () => {
+    throw new Error('network disabled in tests')
+}
 
 const SONGS = join(process.cwd(), 'بلوجنات من بوتات تانية', 'بلوجنات من بوت سونغ')
 const chatlog = await import(join(SONGS, 'lib', 'chatlog.js'))
@@ -166,4 +170,16 @@ test('two characters keep separate threads for the same user', async () => {
 
     assert.match(chatlog.history('luna', USER)[0].content, /observatory/)
     assert.match(chatlog.history('nina', USER)[0].content, /café/)
+})
+
+test('aisex shares one AI config with the owner key', async () => {
+    const { AI_CONFIG } = await import(join(SONGS, 'ai', 'aisex', 'config.js'))
+    assert.ok(AI_CONFIG.key === '' || /^sk-or-v1-/.test(AI_CONFIG.key), 'key comes from env or config.local.json')
+    assert.equal(AI_CONFIG.base, 'https://openrouter.ai/api/v1')
+    assert.equal(AI_CONFIG.model, 'gryphe/mythomax-l2-13b')
+
+    process.env.AI_API_KEY = 'env-wins'
+    const fresh = await import(`${join(SONGS, 'ai', 'aisex', 'config.js')}?v=env`)
+    assert.equal(fresh.AI_CONFIG.key, 'env-wins')
+    delete process.env.AI_API_KEY
 })

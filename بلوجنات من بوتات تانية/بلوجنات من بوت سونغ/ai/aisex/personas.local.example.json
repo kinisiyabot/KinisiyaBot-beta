@@ -1,0 +1,7 @@
+{
+  "_readme": "Copy this file to personas.local.json (same folder) to override any character field. The file is gitignored.",
+  "mable": {
+    "persona": "Write your own character prompt here. It is sent to the model as the system message and is never shown to users.",
+    "scenario": "Write the opening scene here. It is sent once per user, above the two AI buttons."
+  }
+}
