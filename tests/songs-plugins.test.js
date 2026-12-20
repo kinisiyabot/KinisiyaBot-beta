@@ -32,8 +32,8 @@ async function run(name, ...args) {
     return replies.join('\n')
 }
 
-test('all 145 songs plugins load without errors', () => {
-    assert.equal(commands.length, 145, `expected 145 plugins, got ${commands.length}`)
+test('all 164 songs plugins load without errors', () => {
+    assert.equal(commands.length, 164, `expected 164 plugins, got ${commands.length}`)
     const failed = report.failed.filter(([name]) => !/(^|:)lib\//.test(name) && !name.endsWith('system.js'))
     assert.deepEqual(failed, [], 'no plugin should fail to load')
     assert.deepEqual(report.duplicates, [])

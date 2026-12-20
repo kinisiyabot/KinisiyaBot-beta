@@ -16,3 +16,6 @@ sender-key-*.json
 sender-key-memory-*.json
 session-*.json
 session.zip
+
+# Per-character prompt overrides (private)
+personas.local.json
