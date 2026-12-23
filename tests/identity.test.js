@@ -7,7 +7,9 @@ import {
   matchesAny,
   learnIdentity,
   aliasesOf,
-  clearIdentity
+  clearIdentity,
+  findParticipant,
+  resolveTarget
 } from '../lib/identity.js'
 
 // الخطأ 1: لا تتسرب الحالة المُتعلَّمة بين الاختبارات.
@@ -81,4 +83,21 @@ test('matchesAny supports owner tuples [number, name, isOwner]', () => {
 
 test('learnIdentity ignores junk and returns only usable numbers', () => {
   assert.deepEqual(learnIdentity(null, '', 'abc', '212600000001@s.whatsapp.net'), ['212600000001'])
+})
+
+test('findParticipant matches a PN sender against a LID-only participant', () => {
+  const participants = [
+    { id: '172048387182781@lid', lid: '172048387182781@lid', jid: '212600000002@s.whatsapp.net', admin: 'admin' },
+    { id: '212600000003@s.whatsapp.net', admin: null }
+  ]
+  const found = findParticipant(participants, ['212600000002@s.whatsapp.net'])
+  assert.equal(found.admin, 'admin')
+  assert.deepEqual(findParticipant(participants, ['212699999999@s.whatsapp.net']), {})
+  assert.deepEqual(findParticipant(participants, []), {})
+})
+
+test('resolveTarget returns the participant id WhatsApp accepts', () => {
+  const participants = [{ id: '172048387182781@lid', jid: '212600000002@s.whatsapp.net' }]
+  assert.equal(resolveTarget(participants, ['212600000002@s.whatsapp.net']), '172048387182781@lid')
+  assert.equal(resolveTarget(participants, ['212600000009@s.whatsapp.net']), '212600000009@s.whatsapp.net')
 })

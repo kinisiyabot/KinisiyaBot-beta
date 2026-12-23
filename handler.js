@@ -1,5 +1,5 @@
 import { smsg } from "./lib/simple.js"
-import { matchesAny, learnIdentity, sameIdentity } from "./lib/identity.js"
+import { findParticipant, matchesAny, learnIdentity, sameIdentity } from "./lib/identity.js"
 import { isDecryptError, noteDecryptFailure, extractNumber } from "./lib/decrypt-guard.js"
 import { commandPolicy, privateCommandNotice } from "./lib/command-policy.js"
 import { isStale } from "./lib/freshness.js"
@@ -262,12 +262,18 @@ export async function handler(chatUpdate) {
     }
 
     let usedPrefix
-    const groupMetadata = m.isGroup ? { ...(this.chats?.[m.chat]?.metadata || await this.groupMetadata(m.chat).catch(_ => null) || {}) } : {}
-    const participants = (m.isGroup ? groupMetadata.participants : []) || []
+    // الكاش كيقدم معلومات قديمة (عضو ترقّى من بعد)، فكنفضلو الجلب الحقيقي.
+    const cachedMeta = m.isGroup ? this.chats?.[m.chat]?.metadata : null
+    const freshMeta = m.isGroup ? await this.groupMetadata(m.chat).catch(_ => null) : null
+    const groupMetadata = { ...(freshMeta || cachedMeta || {}) }
+    const participants = groupMetadata.participants || cachedMeta?.participants || []
     // سجّل مرادفات هوية كل عضو (id/jid/lid) لتفادي فشل المطابقة بسبب LID.
     for (const p of participants) learnIdentity(p, p?.id, p?.jid, p?.lid)
-    const userGroup = (m.isGroup ? participants.find((u) => sameIdentity(this.decodeJid(u.id || u.jid || u.lid), m.sender)) : {}) || {}
-    const botGroup = (m.isGroup ? participants.find((u) => sameIdentity(this.decodeJid(u.id || u.jid || u.lid), this.user.jid)) : {}) || {}
+    // الرسالة ممكن توصل بـ PN مرة وبـ LID مرة أخرى: كنقارن كل الأشكال.
+    const senderIds = [m.sender, m.senderPn, m.senderLid, m.participant, m.participantPn, m.participantLid].filter(Boolean)
+    const userGroup = m.isGroup ? findParticipant(participants, senderIds) : {}
+    const botIds = [this.user?.jid, this.user?.id, this.user?.lid].filter(Boolean)
+    const botGroup = m.isGroup ? findParticipant(participants, botIds) : {}
     
     const isRAdmin = userGroup?.admin === "superadmin"
     const isAdmin = isRAdmin || userGroup?.admin === "admin"
@@ -453,7 +459,7 @@ export async function handler(chatUpdate) {
       } else if (plugin.botAdmin && !isBotAdmin) {
         fail("botAdmin", m, this)
         continue
-      } else if (plugin.admin && !isAdmin) {
+      } else if (plugin.admin && !isAdmin && !isOwner) {
         fail("admin", m, this)
         continue
       }

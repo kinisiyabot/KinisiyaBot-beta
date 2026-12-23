@@ -2,7 +2,7 @@
 // • Channel : https://whatsapp.com/channel/0029Vb80wch30LKFioKenc2V
 // • youtub channel : https://www.youtube.com/@yekay6
 // • teiligram Channel : https://t.me/yertchi_kunusua
-import { downloadYoutube } from '../lib/youtube.js'
+import { downloadYoutube, failureReason } from '../lib/youtube.js'
 
 const AUDIO_FORMAT = {
   'ytmp3-128': { ext: 'mp3', bitrate: '128K' },
@@ -128,7 +128,9 @@ const handler = async (m, { conn, args, command }) => {
 
   } catch (e) {
     await conn.sendMessage(m.chat, { react: { text: "❌", key: m.key } })
-    m.reply(`❌ خطأ أثناء التحميل: ${e.response?.data?.message || e.message}`)
+    const reason = failureReason(e) || e.response?.data?.message || "سبب غير معروف"
+    const hint = type === "video" ? `\n🎧 الصوت كيخدم: *.dlmp3 ${url}*` : ""
+    m.reply(`❌ خطأ أثناء التحميل: ${reason}${hint}`)
   }
 }
 
