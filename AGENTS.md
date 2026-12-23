@@ -401,3 +401,9 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   كانت ناقصة و`system.js` كان كيطيح عليها. تستات: `tests/songs-plugins.test.js`.
 - **`plugins/ارسال.js`**: كان كيضرب API ديال OTP كل ثانية؛ ولا 60 ثانية وكيتخطى إلا
   ماكانش `OTP_API_KEY`.
+- **التحميل فـ بوت سونغ**: `songs/lib/media.js` كيوحّد الأخطاء (`downloadFailure`):
+  yt-dlp ناقص / 403 / HLS بلا ffmpeg. `YT_COOKIES_FILE` كيتزاد كـ`--cookies` (حل 403
+  ديال YouTube على IP ديال السيرفر). dlmp3/dlmp4 بلا `--audio-format` وبلا merge
+  (ffmpeg ماشي مضمون)، و`download/tiktok.js` كيبدا بـ tikwm (مجرب: كيرجع فيديو
+  كامل) وكيطيح على yt-dlp إلا فشل. YouTube من هاد الساندبوكس: البحث/المعلومات
+  كيخدمو (`yt-search`)، التحميل كيرجع 403/HLS → خاص ffmpeg + cookies فـ السيرفر.
