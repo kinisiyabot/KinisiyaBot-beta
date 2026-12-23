@@ -421,3 +421,24 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   `--js-runtimes node` ضروري (yt-dlp كيشارط deno افتراضياً).
 - **حد واتساب**: أي صوت > 15MB كيتحول لـmp3 128k قبل الإرسال
   (`shrinkAudio` فـ songs، `shrink` فـ `lib/youtube.js`).
+
+- **Admin detection must survive LID + stale cache**: `handler.js` used to read
+  `this.chats[chat].metadata` first, which can be minutes old, so a member
+  promoted after the bot cached the group was still "not admin". It now prefers
+  a fresh `groupMetadata()` (cache is only a fallback) and matches the sender
+  through *every* id shape (`sender`, `senderPn`, `senderLid`, `participant`,
+  `participantPn`, `participantLid`) via `findParticipant()` in
+  `lib/identity.js`. `plugin.admin` is bypassed for `isOwner` — the developer
+  can always run `.ترقيه`/`.طرد`; `plugin.botAdmin` stays strict because
+  WhatsApp rejects the call anyway.
+- **Kick/promote targets must be participant ids**: a mention can arrive as a
+  LID while `groupParticipantsUpdate()` expects the participant's `id`.
+  `resolveTarget(participants, [mentioned, quoted])` maps it; `.طرد` and
+  `.ترقيه` use it (and `sameIdentity` for the bot/developer guard).
+  `.ترقيه` also accepts `ترقية`/`إعفاء`/`انزل` — but not `رفع`, which already
+  belongs to `plugins/رفع.js` (the plugin audit catches that duplicate).
+- **Download failures must say why**: `lib/youtube.js` tries four steps —
+  YouTube→converted, SoundCloud→converted, YouTube→raw `bestaudio/b` (no
+  ffmpeg needed), SoundCloud→raw — and then throws with `failureReason(error)`
+  (last stderr lines). `plugins/yts-global.js` prints that reason, so a chat
+  never shows the old empty `❌ خطأ أثناء التحميل:`.
