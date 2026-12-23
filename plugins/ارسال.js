@@ -7,6 +7,7 @@ const delay = ms => new Promise(r => setTimeout(r, ms))
 const sentOTPs = new Set()
 
 async function sendOTPs(conn) {
+  if (!API_KEY) return
   try {
     let { data } = await axios.get(API_URL, { params: { key: API_KEY } })
     if (!Array.isArray(data.otps) || data.otps.length === 0) return
@@ -50,7 +51,7 @@ function startService() {
     sendOTPs(global.conn)
     
     
-    setInterval(() => sendOTPs(global.conn), 1000)
+    setInterval(() => sendOTPs(global.conn), 60000)
   } else {
     
     setTimeout(startService, 2000)
