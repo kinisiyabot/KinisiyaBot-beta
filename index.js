@@ -2,6 +2,7 @@
 // *لا تلعب هنا عشان لا تخرب لبوت ياحبيبي*
 
 process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '1';
+import { createIdleWatcher } from "./lib/idle-watch.js"
 import './config.js';
 import './lib/globals.js';
 import cfonts from 'cfonts';
@@ -285,6 +286,33 @@ if (!opts['test']) {
     }, 30 * 1000);
 }
 
+
+// لما يجلس جروب بلا استخدام مدة طويلة، البوت كيصيفط تذكير: رسالة صوتية إلا
+// كان IDLE_VOICE_URL/IDLE_VOICE_PATH مضبوط، وإلا رسالة نصية قصيرة.
+function startIdleWatch(conn) {
+    if (!conn) return null;
+    try { global.__idleStop?.(); } catch {}
+    const voice = process.env.IDLE_VOICE_URL || process.env.IDLE_VOICE_PATH || '';
+    const text = process.env.IDLE_GROUP_TEXT || '🌙 الجروب هادي بزاف… واش كاين شي حاجة نقدر نعاون بيها؟';
+    const watcher = createIdleWatcher({
+        getChats: () => Object.keys(global.db?.data?.chats || {}),
+        sendPresence: (state, jid) => { try { conn.sendPresenceUpdate(state, jid)?.catch?.(() => {}); } catch {} },
+        sendMessage: async (jid) => {
+            if (voice) {
+                await conn.sendMessage(jid, { audio: { url: voice }, ptt: true, mimetype: 'audio/ogg; codecs=opus' });
+            } else {
+                await conn.sendMessage(jid, { text });
+            }
+        },
+        thresholdMs: Number(process.env.IDLE_GROUP_AFTER_MS ?? 60 * 60 * 1000),
+        cooldownMs: Number(process.env.IDLE_GROUP_COOLDOWN_MS ?? 6 * 60 * 60 * 1000),
+        intervalMs: Number(process.env.IDLE_GROUP_CHECK_MS ?? 60 * 1000),
+    });
+    global.__idleWatcher = watcher;
+    global.__idleStop = watcher.start();
+    return watcher;
+}
+
 // Manejador de actualizaciones de conexion
 
 async function connectionUpdate(update) {
@@ -314,6 +342,9 @@ async function connectionUpdate(update) {
         announceRestart().catch(() => {});
         // أرسل تقارير التصحيح الذاتي التي وصلت قبل تسجيل الدخول.
         flushSelfHeal().catch(() => {});
+        // كل رسالة أقدم من هاد اللحظة = backlog ديال وقت ما كان البوت مطفي.
+        global.__connectionOpenedAt = Date.now();
+        startIdleWatch(active);
         global.timestamp.connect = new Date();
     }
     if (connection === "close") {

@@ -384,3 +384,20 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   وفـ التوليد، وكيزيدو فـ `safeReply` كـsecret باش ما يتسربش. المفتاح راه علني
   (تفقنا عليه مع المالك) — إلا تبدل، بدلو غير فـ هاد الملف.
   `askAI` ولات كتقبل `{ base, key }` باش كل مجموعة تقدر تستعمل مزود مختلف.
+
+- **الرسائل القديمة (backlog)**: `lib/freshness.js` (`isStale`) كيتستعمل فـ `handler.js`
+  قبل أي حاجة. `index.js` كيسجل `global.__connectionOpenedAt` فـ `connection === 'open'`.
+  أي رسالة أقدم من `IGNORE_OLD_MESSAGES_MS` (افتراضي دقيقتين) أو أقدم من 5 ثواني
+  وحنا دخلنا دغيا = ما كتجاوبش. `IGNORE_OLD_MESSAGES_MS=0` كيطفي الفلتر.
+- **"يكتب…" فـ واتساب**: `lib/presence.js` (`startPresence`) كيصيفط `composing` مرة
+  وكيعاود كل 8 ثواني (حد 3 دقايق) وكيسالي بـ`paused`. كيتستعمل فـ `handler.js` قبل
+  تشغيل البلوجن. الإرسال fire-and-forget: شبكة بطيئة ما كتبعطش الرد.
+- **جروب خامل**: `lib/idle-watch.js` (`createIdleWatcher`) كيتشغل من `index.js` فـ
+  `connection === 'open'`. الجروبات لي فـ `db.data.chats` و`@g.us`: إلا بقات خاملة
+  `IDLE_GROUP_AFTER_MS` (افتراضي ساعة) كيصيفط تذكير، مع cooldown
+  `IDLE_GROUP_COOLDOWN_MS` (6 سوايع). الصوت: `IDLE_VOICE_URL`/`IDLE_VOICE_PATH` →
+  `audio` بـ`ptt: true`; إلا ماكانش، رسالة نصية (`IDLE_GROUP_TEXT`).
+- **`songs/lib/memory.js`**: `loadMemory`/`saveMemory` (Map ↔ `system-memory.json`)،
+  كانت ناقصة و`system.js` كان كيطيح عليها. تستات: `tests/songs-plugins.test.js`.
+- **`plugins/ارسال.js`**: كان كيضرب API ديال OTP كل ثانية؛ ولا 60 ثانية وكيتخطى إلا
+  ماكانش `OTP_API_KEY`.

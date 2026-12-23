@@ -2,6 +2,8 @@ import { smsg } from "./lib/simple.js"
 import { matchesAny, learnIdentity, sameIdentity } from "./lib/identity.js"
 import { isDecryptError, noteDecryptFailure, extractNumber } from "./lib/decrypt-guard.js"
 import { commandPolicy, privateCommandNotice } from "./lib/command-policy.js"
+import { isStale } from "./lib/freshness.js"
+import { startPresence } from "./lib/presence.js"
 import { format } from "util"
 import { fileURLToPath } from "url"
 import path, { join } from "path"
@@ -63,6 +65,16 @@ export async function handler(chatUpdate) {
     m = smsg(this, m) || m
     if (!m) return
     m.exp = 0
+
+    // رسالة قديمة وصلت من بعد ما رجع البوت (كان مطفي): ما كنجاوبوهاش.
+    if (isStale(m)) {
+      global.__staleSkipped = (global.__staleSkipped || 0) + 1
+      return
+    }
+
+    try {
+      global.__idleWatcher?.touch(m.chat)
+    } catch {}
 
     // رسالة تعذّر فك تشفيرها (Bad MAC): تجاهلها فقط، لا تُسقط البوت.
     // لا تعمل الأوامر ولا الردود على رسالة فارغة أصلاً.
@@ -452,6 +464,9 @@ export async function handler(chatUpdate) {
 
       m.isCommand = true
       m.exp += plugin.exp ? parseInt(plugin.exp) : 10
+
+      // "يكتب…" فـ واتساب حتى يكمل الأمر. الإرسال ما كيتسناش باش الرد ما يتبطاش.
+      const stopTyping = startPresence(this, m.chat, { type: "composing" })
       
       let extra = {
         match: foundMatch,
@@ -488,6 +503,7 @@ export async function handler(chatUpdate) {
         console.error(err)
         fail("error", m, this, err?.message || err)
       } finally {
+        try { stopTyping() } catch {}
         if (typeof plugin.after === "function") {
           try {
             await plugin.after.call(this, m, extra)

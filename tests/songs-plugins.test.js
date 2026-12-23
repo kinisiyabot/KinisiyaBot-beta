@@ -32,8 +32,8 @@ async function run(name, ...args) {
     return replies.join('\n')
 }
 
-test('all 164 songs plugins load without errors', () => {
-    assert.equal(commands.length, 164, `expected 164 plugins, got ${commands.length}`)
+test('all 165 songs plugins load without errors', () => {
+    assert.equal(commands.length, 165, `expected 165 plugins, got ${commands.length}`)
     const failed = report.failed.filter(([name]) => !/(^|:)lib\//.test(name) && !name.endsWith('/config.js') && !name.endsWith('system.js'))
     assert.deepEqual(failed, [], 'no plugin should fail to load')
     assert.deepEqual(report.duplicates, [])
@@ -108,4 +108,15 @@ test('fun and islamic tools answer', async () => {
     assert.match(await run('haiku'), /Haiku/)
     assert.match(await run('qibla', '33.57', '-7.59'), /Bearing/)
     assert.match(await run('asmaa', '1'), /Ar-Rahman/)
+})
+
+test('songs system.js finds every module it imports', async () => {
+    const { readFileSync, existsSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const source = readFileSync(join(SONGS_DIR, 'system.js'), 'utf8')
+    const local = [...source.matchAll(/from '\.\/([^']+)'/g)].map((match) => match[1])
+    assert.ok(local.length > 0)
+    for (const relative of local) {
+        assert.ok(existsSync(join(SONGS_DIR, relative)), `missing module: ${relative}`)
+    }
 })
