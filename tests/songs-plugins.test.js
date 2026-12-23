@@ -120,3 +120,11 @@ test('songs system.js finds every module it imports', async () => {
         assert.ok(existsSync(join(SONGS_DIR, relative)), `missing module: ${relative}`)
     }
 })
+
+test('youtube downloads fall back to soundcloud when youtube blocks the ip', async () => {
+    const { readFileSync } = await import('node:fs')
+    const source = readFileSync(join(process.cwd(), 'lib', 'youtube.js'), 'utf8')
+    assert.match(source, /scsearch1:/)
+    assert.match(source, /jsRuntimes: "node"/)
+    assert.match(source, /audioFormat\(quality\)/)
+})

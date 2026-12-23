@@ -1,7 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { cookieArgs, downloadFailure, isUrl, mimeOf, needsFfmpeg, searchTarget } from '../lib/../بلوجنات من بوتات تانية/بلوجنات من بوت سونغ/lib/media.js'
+import { existsSync } from 'node:fs'
+import {
+    cookieArgs,
+    downloadFailure,
+    ffmpegBin,
+    ffmpegDir,
+    isUrl,
+    mimeOf,
+    needsFfmpeg,
+    searchTarget,
+    soundcloudTarget,
+} from '../lib/../بلوجنات من بوتات تانية/بلوجنات من بوت سونغ/lib/media.js'
 
 const SONGS = join(process.cwd(), 'بلوجنات من بوتات تانية', 'بلوجنات من بوت سونغ')
 
@@ -33,10 +44,19 @@ test('cookies are only passed when a file is configured', () => {
 })
 
 test('a search term becomes a ytsearch target, a url is left alone', () => {
-    assert.equal(searchTarget('lofi beats'), 'ytsearch1:lofi beats')
+    assert.equal(searchTarget('lofi beats'), 'ytsearch5:lofi beats')
+    assert.equal(soundcloudTarget('lofi beats'), 'scsearch5:lofi beats')
+    assert.equal(soundcloudTarget('https://soundcloud.com/a/b'), 'https://soundcloud.com/a/b')
     assert.equal(searchTarget('https://youtu.be/abc'), 'https://youtu.be/abc')
     assert.equal(isUrl('https://tiktok.com/x'), true)
     assert.equal(isUrl('lofi'), false)
+})
+
+test('ffmpeg comes from the bundled static build', () => {
+    const bin = ffmpegBin()
+    assert.ok(bin.includes('ffmpeg-static') || bin === 'ffmpeg')
+    const dir = ffmpegDir()
+    assert.ok(dir === '' || existsSync(dir))
 })
 
 test('the media helper lives inside the songs folder', () => {

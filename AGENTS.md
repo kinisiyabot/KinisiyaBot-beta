@@ -407,3 +407,17 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   (ffmpeg ماشي مضمون)، و`download/tiktok.js` كيبدا بـ tikwm (مجرب: كيرجع فيديو
   كامل) وكيطيح على yt-dlp إلا فشل. YouTube من هاد الساندبوكس: البحث/المعلومات
   كيخدمو (`yt-search`)، التحميل كيرجع 403/HLS → خاص ffmpeg + cookies فـ السيرفر.
+- **ffmpeg كيجي مع المشروع**: `ffmpeg-static` + `ffprobe-static` فـ `dependencies`.
+  `index.js` كينادي `ensureFfmpegBinaries()` (`lib/ffmpeg.js`) فـ البداية وكيزيد
+  مجلداتهم لـ PATH، فـ `lib/audio.js` و`lib/converter.js` و`plugins/تيكتوب.js`
+  وyt-dlp كيلقاو ffmpeg بلا تنصيب نظامي. `songs/lib/media.js` كيدير مجلد symlink
+  وحّد (`/tmp/kinisiya-ffmpeg/<pid>/ffmpeg|ffprobe`) حيت yt-dlp كيقلب ffprobe
+  حداه ffmpeg.
+- **YouTube على IP ديال السيرفرات**: الكتشاف كيرجع HLS فقط، والتحميل 403. الحل
+  المطبق: `.dlmp3` كيجرب YouTube → إلا ماكانش ملف كيدوز لـ SoundCloud
+  (`scsearch5:`)، وإلا كان المدخل رابط يوتيوب كيجيب العنوان بـ`yt-search` وكيقلب
+  عليه فـ SoundCloud. نفس الشي فـ `lib/youtube.js` (اللي كيخدم `.اغنيه`/`.فيديو`
+  وأوامر `ytmp3-*`/`yt###`): fallback لـ`scsearch1:<title>` + تحويل بـffmpeg.
+  `--js-runtimes node` ضروري (yt-dlp كيشارط deno افتراضياً).
+- **حد واتساب**: أي صوت > 15MB كيتحول لـmp3 128k قبل الإرسال
+  (`shrinkAudio` فـ songs، `shrink` فـ `lib/youtube.js`).
