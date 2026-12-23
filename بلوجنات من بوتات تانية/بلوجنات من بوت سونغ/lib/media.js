@@ -12,16 +12,26 @@ const BUNDLED = path.join(process.cwd(), 'node_modules', 'youtube-dl-exec', 'bin
 export const isUrl = (text = '') => /^https?:\/\//i.test(String(text).trim())
 
 export function run(bin, args, timeout = 180000) {
-    return new Promise((resolve, reject) => {
-        execFile(bin, args, { timeout, maxBuffer: 1024 * 1024 * 40 }, (error, stdout, stderr) => {
-            if (error) {
-                error.stderr = String(stderr || '')
-                reject(error)
-                return
-            }
-            resolve({ stdout: String(stdout || ''), stderr: String(stderr || '') })
+    const exec = (attempt) =>
+        new Promise((resolve, reject) => {
+            execFile(bin, args, { timeout, maxBuffer: 1024 * 1024 * 40 }, (error, stdout, stderr) => {
+                if (error) {
+                    // ZIP extractions drop the execute bit from bundled binaries.
+                    if (error.code === 'EACCES' && attempt === 0) {
+                        try {
+                            fs.chmodSync(bin, 0o755)
+                            resolve(exec(1))
+                            return
+                        } catch {}
+                    }
+                    error.stderr = String(stderr || '')
+                    reject(error)
+                    return
+                }
+                resolve({ stdout: String(stdout || ''), stderr: String(stderr || '') })
+            })
         })
-    })
+    return exec(0)
 }
 
 // ffmpeg-static ships a working binary with the project; yt-dlp needs its

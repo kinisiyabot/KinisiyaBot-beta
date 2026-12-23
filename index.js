@@ -540,6 +540,7 @@ async function filesInit() {
     }));
 }
 
+await ensureFfmpegBinaries();
 await filesInit().then((_) => Object.keys(global.plugins)).catch(console.error);
 
 global.reload = async (_ev, filename) => {
