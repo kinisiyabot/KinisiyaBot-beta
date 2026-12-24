@@ -453,3 +453,21 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
 - **Plugin load timeout is 60s** (`PLUGIN_LOAD_TIMEOUT_MS` overrides): 20s was
   cutting `ai-global.js` off on a slow VPS right after a reconnect, so the chat
   AI silently never loaded.
+
+- **YouTube 403 from a hosted IP**: `web`/`tv`/`ios` clients need a PO token and
+  answer `Sign in to confirm you're not a bot`, and `--get-url` can succeed
+  while the CDN still returns 403 for the bytes. `downloadYoutube()` pins
+  `extractorArgs: youtube:player_client=android_vr,mweb,web_embedded,tv`
+  (`android_vr` works from datacenters when the web client does not). A
+  residential IP or a cookies file is still required for the actual media;
+  `session/youtube-cookies.txt` (`YOUTUBE_COOKIES`) or `YTDLP_PROXY` are the
+  two supported ways, and every failed step is appended to
+  `session/youtube-debug.log` so the real stderr can be read remotely.
+- **440 `connection-replaced` = two processes on one session.** Tested with a
+  real `session/` from the owner: our process connected, got `[🐍] … is
+  Connected`, then WhatsApp replaced the connection every 5s because their
+  server was already online with the same creds. Symptom on the chat side is
+  exactly `interactive send failed … Connection Closed` and no command replies.
+  `acquireSessionLock()` only guards one machine (`.kinisiya.lock` holds a pid),
+  so stop the other copy — including an old `pm2`/`screen`/`nohup` instance —
+  before starting a second one.
