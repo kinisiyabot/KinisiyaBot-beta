@@ -31,7 +31,7 @@ function ownerJids() {
 
 const isOwner = (jid) => matchesAny(jid, global.owner || []);
 
-function releaseText(release, local) {
+export function releaseText(release, local) {
     const lines = [
         '🆕 *نسخة جديدة من Kinisiya جاهزة*',
         '',
@@ -39,7 +39,10 @@ function releaseText(release, local) {
     ];
     if (local?.tag || local?.sha) lines.push(`📦 عندك دابا: \`${local.tag || local.sha}\``);
     if (release.zipSize) lines.push(`💾 الحجم: ${sizeMb(release.zipSize)}`);
-    lines.push('', 'حمّلها من الرابط تحت، فكّها فوق المجلد القديم، وعاود شغّل `node index.js`.');
+    // الرابط فـ النص حتى إلا ما بانوش الأزرار (fallback عادي).
+    if (release.zipUrl) lines.push(`⬇️ ${release.zipUrl}`);
+    else if (release.url) lines.push(`🔗 ${release.url}`);
+    lines.push('', 'حمّلها، فكّها فوق المجلد القديم، وعاود شغّل `node index.js`.');
     return lines.join('\n');
 }
 
