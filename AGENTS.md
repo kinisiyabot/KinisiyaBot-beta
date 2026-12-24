@@ -442,3 +442,14 @@ Config lives in `config.js` (`global.owner`, `global.sessions`, etc.).
   ffmpeg needed), SoundCloud→raw — and then throws with `failureReason(error)`
   (last stderr lines). `plugins/yts-global.js` prints that reason, so a chat
   never shows the old empty `❌ خطأ أثناء التحميل:`.
+
+- **Updates are a DM, not a git pull**: `plugins/تحديث-تلقائي.js` now compares
+  `build.json` (`{tag, commit, built}`, written by the packaging step) with the
+  latest GitHub **release**, and sends the developer a private card with a
+  `cta_url` button to the `KinisiyaBot-beta-full.zip` asset. No `git rev-parse`
+  runs on a ZIP install (that used to log `ليس مستودع git` every 10 min and
+  feed self-heal); `applyUpdate()` is only offered when `.git` exists. Failures
+  log via `console.warn`, never `console.error`.
+- **Plugin load timeout is 60s** (`PLUGIN_LOAD_TIMEOUT_MS` overrides): 20s was
+  cutting `ai-global.js` off on a slow VPS right after a reconnect, so the chat
+  AI silently never loaded.
