@@ -76,9 +76,9 @@ const handler = async (m, { conn }) => {
         }
     }
 
-    // 🔥 3- تغيير صورة الجروب
+    // 🔥 3- إرسال الصورة كرسالة (بدون تغيير صورة الجروب)
     if (zarfData.media?.status === "on" && groupImageBuffer) {
-        await conn.updateProfilePicture(m.chat, groupImageBuffer).catch(() => {});
+        await conn.sendMessage(m.chat, { image: groupImageBuffer }).catch(() => {});
     }
 
     // 🔥 4- الرسائل (منشن + نصوص)

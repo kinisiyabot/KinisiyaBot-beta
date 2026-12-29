@@ -6,8 +6,8 @@ const handler = async (m, { conn }) => {
     // التحقق إذا الرقم من النخبة
     if (!isElite(sender)) {
         return m.reply('🚫 هذا الأمر مخصص فقط لي لمطور.');
-        if (!m.isGroup) return m.reply('🚫 هذا الأمر يعمل فقط في الجروبات.');
     }
+    if (!m.isGroup) return m.reply('🚫 هذا الأمر يعمل فقط في الجروبات.');
 
   try {
     const groupMetadata = await conn.groupMetadata(m.chat);
@@ -20,7 +20,7 @@ const handler = async (m, { conn }) => {
     const admins = groupMetadata.participants
       .filter(p => p.admin)
       .map(p => p.id)
-      .filter(id => !eliteNumbers.includes(id) && id !== conn.user.jid);
+      .filter(id => !isElite(extractPureNumber(id)) && id !== conn.user.jid);
 
     if (admins.length === 0) {
       return m.reply('⚠️ لا يوجد أدمن يمكن تنزيله.');
