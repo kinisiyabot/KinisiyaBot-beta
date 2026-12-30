@@ -39,7 +39,18 @@ const chat = global.db?.data?.chats?.[chatId] || {}
   
 if (!chat.welcome) return  
   
-if (m.messageStubType === undefined) return  
+if (m.messageStubType === undefined) return
+
+// إضافة البوت نفسه للجروب: يتسجّل مطفّي بلا أي رسالة ترحيب.
+const selfIds = [conn.user?.jid, conn.user?.id, conn.user?.lid]
+    .filter(Boolean)
+    .map((id) => String(id).split('@')[0].split(':')[0])
+const addedId = String(m.messageStubParameters?.[0] || '').split('@')[0].split(':')[0]
+if (m.messageStubType == 27 && addedId && selfIds.includes(addedId)) {
+    const store = global.db.data.chats[chatId] || (global.db.data.chats[chatId] = {})
+    store.installed = false
+    return
+}
   
 let participantId = m.messageStubParameters?.[0] || m.sender  
 let usuario = `@${participantId.split('@')[0]}`  

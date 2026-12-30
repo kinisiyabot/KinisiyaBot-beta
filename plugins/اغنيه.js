@@ -1,4 +1,5 @@
 import yts from 'yt-search';
+import { youtubeVideoId, canonicalYoutubeUrl } from '../lib/youtube-id.js';
 import * as pkg from '@whiskeysockets/baileys';
 const { generateWAMessageFromContent, proto, prepareWAMessageMedia } = pkg;
 
@@ -14,11 +15,13 @@ let handler = async (m, { conn, text }) => {
 
     // ✅ لو الرابط مباشر
     if (text.includes("youtube.com") || text.includes("youtu.be")) {
-      let id = text.includes("v=") ? text.split("v=")[1].split("&")[0] : text.split("/").pop();
+      const id = youtubeVideoId(text);
+      if (!id) throw new Error("❌ رابط يوتيوب غير صالح");
       let search = await yts({ videoId: id });
       if (!search) throw new Error("❌ لم أجد الفيديو");
       video = search;
-      url = text;
+      // رابط نظيف بلا ?si= باش الأزرار ما تفشلش
+      url = canonicalYoutubeUrl(id);
     } else {
       // ✅ بحث بالكلمة
       let search = await yts(text);

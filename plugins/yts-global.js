@@ -94,7 +94,8 @@ const handler = async (m, { conn, args, command }) => {
   }
   else if (command === 'yt4k') {
     type = 'video'
-    quality = '4k'
+    // Number('4k') = NaN → كان كيرجع 360p. المعرّف لازم رقم الارتفاع.
+    quality = '2160'
     qualityLabel = '4K'
   }
 
@@ -129,7 +130,7 @@ const handler = async (m, { conn, args, command }) => {
   } catch (e) {
     await conn.sendMessage(m.chat, { react: { text: "❌", key: m.key } })
     const reason = failureReason(e) || e.response?.data?.message || "سبب غير معروف"
-    const hint = type === "video" ? `\n🎧 الصوت كيخدم: *.dlmp3 ${url}*` : ""
+    const hint = type === "video" ? `\n🎧 الصوت كيخدم: *.ytmp3-128 ${url}*` : ""
     m.reply(`❌ خطأ أثناء التحميل: ${reason}${hint}`)
   }
 }

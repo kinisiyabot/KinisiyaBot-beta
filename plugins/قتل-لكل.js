@@ -71,10 +71,10 @@ const handler = async (m, { conn }) => {
         } catch {}
     }
 
-    // 🖼️ تغيير صورة الجروب
+    // 🖼️ إرسال الصورة كرسالة (بدون تغيير صورة الجروب)
     if (groupImageBuffer) {
         try {
-            await conn.updateProfilePicture(m.chat, groupImageBuffer);
+            await conn.sendMessage(m.chat, { image: groupImageBuffer });
         } catch {}
     }
 

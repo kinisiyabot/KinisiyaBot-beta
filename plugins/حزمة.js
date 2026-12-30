@@ -2,6 +2,7 @@
 import axios from 'axios';
 import { searchImages } from '../lib/images.js';
 import { sticker } from '../lib/sticker.js';
+import { sendStickerPack } from '../lib/stickerpack.js';
 
 const PACK_SIZE = 30;
 const CONCURRENCY = 4;
@@ -48,16 +49,27 @@ const handler = async (m, { conn, usedPrefix, command, text }) => {
     return m.reply('❌ فشل تحويل الصور لملصقات، جرّب كلمة أخرى.');
   }
 
-  for (const webp of pack) {
-    try {
-      await conn.sendMessage(m.chat, { sticker: webp });
-    } catch (e) {
-      console.error(`⚠️ حزمة: فشل الإرسال: ${e.message}`);
-    }
+  // باك واحد (stickerPackMessage) بدل 30 رسالة؛ إلى ما قدرش، كيرجع
+  // تلقائياً لإرسال وحدة بوحدة.
+  const { mode, sent } = await sendStickerPack(conn, m.chat, {
+    name: 'KINISIYA PACK',
+    publisher: '𝐊𝐈𝐍𝐈𝐒𝐈𝐘𝐀 𝐁𝐎𝐓',
+    stickers: pack,
+    quoted: m,
+  });
+
+  if (!sent) {
+    await m.react('❌');
+    return m.reply('❌ فشل إرسال الملصقات.');
   }
 
   await m.react('✅');
-  await conn.reply(m.chat, `✅ *الحزمة جاهزة!*\n📦 *الموضوع:* ${query}\n🖼 *عدد الملصقات:* ${pack.length}/${PACK_SIZE}`, m);
+  await conn.reply(
+    m.chat,
+    `✅ *الحزمة جاهزة!*\n📦 *الموضوع:* ${query}\n🖼 *عدد الملصقات:* ${sent}/${PACK_SIZE}` +
+      (mode === 'pack' ? '\n🎁 أُرسلت كحزمة واحدة — اضغط عليها باش تزيدها.' : ''),
+    m
+  );
 };
 
 handler.help = ['حزمة <الموضوع>'];

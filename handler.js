@@ -3,6 +3,7 @@ import { findParticipant, matchesAny, learnIdentity, sameIdentity } from "./lib/
 import { isDecryptError, noteDecryptFailure, extractNumber } from "./lib/decrypt-guard.js"
 import { commandPolicy, privateCommandNotice } from "./lib/command-policy.js"
 import { isStale } from "./lib/freshness.js"
+import { isElite } from "./lib/n5bah/elite.js"
 import { startPresence } from "./lib/presence.js"
 import { format } from "util"
 import { fileURLToPath } from "url"
@@ -219,6 +220,10 @@ export async function handler(chatUpdate) {
     const isOwner = isROwner
 
     const isPrems = isROwner || matchesAny(m.sender, global.prems || []) || user.premium
+
+    // بوابة التنصيب: جروب مطفّي = البوت ساكت فيه إلا على المطور.
+    // (الجروبات القديمة ما عندها installed → كتبقى شغالة كالعادة)
+    if (m.isGroup && chat && chat.installed === false && !isROwner && !isElite(m.sender)) return
 
     const policy = commandPolicy({ isGroup: !!m.isGroup, isOwner, isROwner })
 
