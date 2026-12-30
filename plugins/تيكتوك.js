@@ -74,9 +74,16 @@ export async function prepareVideoFile(input) {
     }
 }
 
-async function sendVideo(m, conn, url) {
-    const info = await fetchTiktok(url);
-    if (!info.video) throw new Error('no video url');
+// رابط بحث (video.play) هو ملف مباشر، ماشي رابط تيك توك: fetchTiktok عليه كيرجع
+// بلا فيديو، فكانت النتائج كتطيح بلا حتى رسالة. كنفرّقو بيناتهم.
+async function resolveTiktokInfo(url) {
+    if (isTiktokUrl(url)) return fetchTiktok(url);
+    return { video: url };
+}
+
+async function sendVideo(m, conn, url, providedInfo = null) {
+    const info = providedInfo || (await resolveTiktokInfo(url));
+    if (!info?.video) throw new Error('no video url');
 
     const input = tmpFile('mp4');
     let final = input;
@@ -141,12 +148,29 @@ const handler = async (m, { conn, args, usedPrefix, command }) => {
         );
     }
 
+    let sent = 0;
     for (const video of videos.slice(0, 3)) {
+        const direct = video.play || video.url;
+        if (!direct) continue;
         try {
-            await sendVideo(m, conn, video.play || video.url);
+            await sendVideo(m, conn, direct, {
+                video: direct,
+                cover: video.cover,
+                title: video.title,
+                author: video.author,
+            });
+            sent++;
         } catch (e) {
             console.error('tiktok send error:', e.message);
         }
+    }
+
+    if (!sent) {
+        return conn.reply(
+            m.chat,
+            `❌ لقيت نتائج لـ "${input}" ولكن ما قدرتش نحمّل حتى فيديو منها.\n\n📎 ابعت رابط الفيديو مباشرة:\n${usedPrefix}${command} https://vm.tiktok.com/...`,
+            m
+        );
     }
 };
 

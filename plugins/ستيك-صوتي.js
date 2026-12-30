@@ -10,6 +10,17 @@ import { fetchTiktok, isTiktokUrl, searchTiktok } from '../lib/tiktok.js';
 
 const MAX_SECONDS = 6;
 
+// تأخير بين كل زوج (ملصق + صوت) باش ما نغرقوش الشات: افتراضي 3 ثواني،
+// بين 1 و10، وكيتضبط بـ STICKER_AUDIO_DELAY.
+const MIN_PAIR_DELAY = 1;
+const MAX_PAIR_DELAY = 10;
+const DEFAULT_PAIR_DELAY = 3;
+const requestedDelay = Number(process.env.STICKER_AUDIO_DELAY);
+const PAIR_DELAY = Number.isFinite(requestedDelay) && requestedDelay > 0
+  ? Math.min(MAX_PAIR_DELAY, Math.max(MIN_PAIR_DELAY, requestedDelay))
+  : DEFAULT_PAIR_DELAY;
+const sleep = (seconds) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+
 async function downloadBuffer(url) {
   const res = await axios.get(url, {
     responseType: 'arraybuffer',
@@ -71,6 +82,7 @@ async function sendPair(m, conn, buffer) {
     console.error(`⚠️ ستيك-صوتي: فشل الصوت: ${e.message}`);
   }
 
+  if (sent) await sleep(PAIR_DELAY);
   return sent;
 }
 
@@ -171,7 +183,9 @@ const handler = async (m, { conn, usedPrefix, command, text }) => {
       }
     }
   };
-  await Promise.all([worker(), worker()]);
+  // عامل واحد: بجوج كانو الملصقات والأصوات كيتلخبطو (صوت ديال فيديو مع
+  // ملصق فيديو آخر).
+  await worker();
 
   await m.react(done ? '✅' : '❌');
   if (!done) return m.reply('❌ فشل التحويل، جرّب كلمة أخرى أو فيديو أقصر.');

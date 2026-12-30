@@ -5,6 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { ytdlpNetworkArgs } from '../lib/youtube-cookies.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const BUNDLED_YTDLP = path.join(__dirname, '..', 'node_modules', 'youtube-dl-exec', 'bin', 'yt-dlp');
@@ -54,7 +55,10 @@ export function buildQuery(rawQuery) {
 }
 
 async function searchVideos(query) {
-    const out = await ytdlp(['--flat-playlist', '--no-warnings', '-J', `ytsearch25:${query}`], SEARCH_TIMEOUT);
+    const out = await ytdlp(
+        ['--flat-playlist', '--no-warnings', ...ytdlpNetworkArgs(), '-J', `ytsearch25:${query}`],
+        SEARCH_TIMEOUT,
+    );
     const data = JSON.parse(out);
     const entries = Array.isArray(data.entries) ? data.entries : [];
     return entries.filter((e) => e && e.id && e.live_status !== 'is_live');
@@ -75,6 +79,7 @@ async function downloadVideo(id, dest) {
     const base = [
         '--no-playlist',
         '--no-warnings',
+        ...ytdlpNetworkArgs(),
         '--force-overwrites',
         '--max-filesize', MAX_SIZE,
         '-f', fmt,

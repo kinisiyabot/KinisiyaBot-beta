@@ -20,7 +20,8 @@
     "audit:menu": "node scripts/audit-menu.mjs",
     "audit:buttons": "node scripts/audit-buttons.mjs",
     "core:hash": "node scripts/core-hash.mjs",
-    "smoke:commands": "node scripts/smoke-commands.mjs"
+    "smoke:commands": "node scripts/smoke-commands.mjs",
+    "patch:baileys": "node scripts/patch-baileys.mjs"
   },
   "author": "kinisiya bot (https://t.me/yertchi_kunusua)",
   "homepage": "https://github.com/kinisiyabot/KinisiyaBot-beta",
