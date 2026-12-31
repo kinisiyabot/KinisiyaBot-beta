@@ -51,14 +51,17 @@ if (source.includes(MARKER)) {
   process.exit(0)
 }
 
-const ANCHOR = /const generateWAMessageContent = async \(m, options\) => \{\n/
+// Baileys 6.7.24: `export const generateWAMessageContent = async (message, options) => {`
+// النسخ الأقدم كانت بـ `(m, options)`. كناخدو اسم البراميتر من المطابقة.
+const ANCHOR = /(export )?const generateWAMessageContent = async \((\w+), options\) => \{\n/
 const match = source.match(ANCHOR)
 if (!match) {
   console.log('ℹ️ شكل messages.js تبدّل — ما لمست والو. الباك غادي يخدم بالطريقة الاحتياطية.')
   process.exit(0)
 }
 
-const injection = `${match[0]}    ${MARKER}\n    if (m?.stickerPack) {\n        return { stickerPackMessage: m.stickerPack }\n    }\n`
+const arg = match[2]
+const injection = `${match[0]}    ${MARKER}\n    if (${arg}?.stickerPack) {\n        return { stickerPackMessage: ${arg}.stickerPack }\n    }\n`
 const patched = source.replace(ANCHOR, injection)
 
 if (!fs.existsSync(`${target}.orig`)) fs.copyFileSync(target, `${target}.orig`)

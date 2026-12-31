@@ -64,7 +64,7 @@
     "fs-extra": "^10.1.0",
     "google-libphonenumber": "3.2.38",
     "human-readable": "^0.2.1",
-    "jimp": "*",
+    "jimp": "^1.6.0",
     "jsdom": "^22.1.0",
     "lodash": "^4.17.21",
     "lowdb": "^3.0.0",
